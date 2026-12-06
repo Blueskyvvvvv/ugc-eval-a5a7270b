@@ -1,0 +1,135 @@
+/* 统一报告的阅读界面；数量与结论使用后端结果。 */
+'use strict';
+window.UnifiedReading = (() => {
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const stateNames={usable:'可用',unusable:'不可用',pending:'尚未判定',no_output:'无有效成片',scored:'已评分',incomplete:'部分评分',error:'执行失败'};
+  const sec=t=>(t/1000).toFixed(2).replace(/\.00$/,'');
+  const safe=url=>typeof url==='string'&&(url.startsWith('/api/')||window.STATIC_SNAPSHOT?.static_media?.includes(url))?esc(url):'';
+  function mount(root,job,initialCase){
+    const report=job.result.unified_report, stats=report.statistics, media=job.unified_media||{}, inputs=job.unified_inputs||{};
+    const native=report.report_kind==='videoargus-native';
+    const state={tab:initialCase?'cases':'overview',caseId:initialCase||report.cases[0]?.id,query:'',filter:!initialCase&&report.cases.some(c=>c.has_issue)?'issues':'all',category:'',model:'',includeUnknown:false,expandedGroups:new Set()};
+    const evidence=new Map(report.evidence.map(e=>[e.id,e])), standards=new Map(report.standards.map(s=>[s.id,s]));
+    const pause=()=>root.querySelectorAll('video').forEach(v=>v.pause());
+    const resultName=r=>r.state==='pending'&&r.decision?.provisional_value?'倾向'+stateNames[r.decision.provisional_value]:stateNames[r.state];
+    const badge=r=>`<span class="ur-state ${esc(r.state)}">${esc(resultName(r))}</span>`;
+    const selectedCategories=()=>report.category_groups?.[state.category]?.categories||[state.category];
+    const selectedName=()=>report.category_groups?.[state.category]?.name||report.categories[state.category];
+    const tentativeText=m=>Object.entries(m.tentative||{}).filter(([,n])=>n).map(([v,n])=>`${n} 条倾向${stateNames[v]}`).join('、');
+    const caseButton=(cid,label)=>`<button type="button" data-ur-case="${esc(cid)}">${esc(label)}</button>`;
+    function nativeBoundaries(){
+      const notes=report.editorial?.boundaries||report.input_notes||[];
+      return notes.length?`<details class="ur-native-fold"><summary>结论适用范围</summary><div class="ur-native-fold-body">${notes.map(t=>`<p>${esc(reportDisplayText(t))}</p>`).join('')}</div></details>`:'';
+    }
+    const rankedModels=()=>[...report.models].sort((a,b)=>(Number.isFinite(b.mean_score)?b.mean_score:-Infinity)-(Number.isFinite(a.mean_score)?a.mean_score:-Infinity));
+    function nativeExamples(m){
+      const examples=(m.reading?.examples||[]).filter(ex=>ex.kind==='issue');
+      return examples.length?`<div class="ur-examples">${examples.map(ex=>{
+        const c=report.cases.find(c=>c.id===ex.case_id);
+        const frames=ex.frame_ids.map(id=>evidence.get(id)).filter(e=>e&&safe(media[e.id]));
+        if(!c||!frames.length)return '';
+        const criteria=c.results.find(r=>r.model_id===m.model_id)?.criteria||[];
+        const caption=ex.criterion_ids.reduce((text,id)=>text.replaceAll(id,criteria.find(q=>q.id===id)?.label||id),ex.caption);
+        const multiReference=(inputs[c.id]?.references?.length||0)>1;
+        return `<section class="ur-example"><div class="ur-example-heading"><span class="ur-example-kind ${esc(ex.kind)}">问题示例</span><span>${esc(c.title)}</span></div><h4>${esc(ex.title)}</h4><div class="ur-example-frames">${frames.map(e=>`<button type="button" data-ur-case="${esc(c.id)}" data-ur-example-time="${e.time_ms/1000}" aria-label="查看${esc(m.name)} · ${esc(c.title)} · ${sec(e.time_ms)}秒的视频"><img loading="lazy" src="${safe(media[e.id])}" alt="${esc(ex.title)}，${sec(e.time_ms)}秒的画面"><span>${sec(e.time_ms)} 秒 ↗</span></button>`).join('')}</div>${multiReference?'<p class="ur-example-boundary">多参考图用例：人物／商品一致性尚未完成正确对照；原评分中的相关判断不能视为已确认差异。</p>':''}<p>${esc(caption)}</p><div class="ur-example-footer"><span>点击画面查看视频对比</span></div></section>`;
+      }).join('')}</div>`:'';
+    }
+    function nativeComparison(models){
+      return `<section class="ur-model-comparison"><div class="ur-overview-heading"><h2>模型对照</h2><p class="ur-muted">按综合分从高到低排列</p></div><p class="ur-muted">仅概括本批表现，详细分析见下方展开区。<span class="ur-comparison-scroll-hint">左右滑动查看完整对照</span></p><div class="ur-table-scroll" tabindex="0" role="region" aria-label="模型优势、短板与适合场景"><table class="ur-comparison-table"><thead><tr><th scope="col">模型</th><th scope="col">优势</th><th scope="col">短板</th><th scope="col">适合</th></tr></thead><tbody>${models.map(m=>`<tr><th scope="row"><strong>${esc(m.reading?.name||m.name)}</strong><small>综合分 ${esc(m.mean_score??'—')} / 10</small></th><td><span class="ur-table-brief">${esc(m.reading?.table_summary?.strength||m.reading?.strength||'中文报告尚未生成。')}</span></td><td><span class="ur-table-brief">${esc(m.reading?.table_summary?.weakness||m.reading?.main_issues?.[0]||m.reading?.difference||'中文报告尚未生成。')}</span></td><td><span class="ur-table-brief">${esc(m.reading?.table_summary?.fit||m.reading?.fit||'现有报告未提供场景建议。')}</span></td></tr>`).join('')}</tbody></table></div></section>`;
+    }
+    function nativeOverview(){
+      const ed=report.editorial, models=rankedModels(), leader=models.find(m=>Number.isFinite(m.mean_score));
+      const leaders=leader?models.filter(m=>m.mean_score===leader.mean_score):[];
+      const common=(ed?.common_issue||'').split(/[；。]\s*/).map(t=>t.trim()).filter(Boolean);
+      const summary=ed?`<section class="ur-panel ur-native-summary"><div class="ur-overview-heading"><h2>总体结论</h2></div>${leader?`<p class="ur-score-lead"><span>本批综合分${leaders.length>1?'并列':''}领先</span><strong>${esc(leaders.map(m=>m.name).join('、'))}</strong><b>${esc(leader.mean_score)}<small> / 10</small></b></p>`:''}<p class="ur-muted">${report.cases.filter(c=>c.in_comparison).length} 条共同用例 · 按综合分比较本批成片，具体取舍见下方模型对照表。</p>${common.length?`<div class="ur-common-list"><h3>共同短板</h3><ul>${common.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:''}<details class="ur-native-fold"><summary>展开完整总体分析</summary><div class="ur-native-fold-body">${esc(ed.summary)}</div></details></section>`:`<div class="ur-overview-heading"><h2>模型对比</h2></div>`;
+      const cards=models.map(m=>`<li class="ur-result ur-ranked-card"><header><div class="ur-model-heading"><span class="ur-rank-number">${models.findIndex(v=>v.mean_score===m.mean_score)+1}</span><h3>${esc(m.reading?.name||m.name)}</h3></div></header>${m.incomplete?`<p class="ur-muted">${m.incomplete} 条存在未完成评分项</p>`:''}${m.reading?`${nativeExamples(m)}<details class="ur-native-fold"><summary>展开详细优势、短板与适合场景</summary><div class="ur-native-fold-body"><h4>优势</h4><p>${esc(m.reading.strength)}</p><h4>短板</h4><ul>${m.reading.main_issues.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><p>${esc(m.reading.difference)}</p><h4>适合</h4><p>${esc(m.reading.fit||'现有报告未提供场景建议。')}</p><div class="ur-native-link">${report.cases.filter(c=>c.results.some(r=>r.model_id===m.model_id)).map(c=>caseButton(c.id,c.title)).join('')}</div></div></details>`:'<p class="ur-muted">中文报告尚未生成。</p>'}</li>`).join('');
+      const pending=report.summary_status!=='generated'?`<section class="ur-panel ur-warning"><h2>${['running','queued'].includes(job.status)?'评分已完成，正在生成中文报告':'评分已完成，中文报告未完成'}</h2><p>视频评分已保留，无需重新评测。</p><a href="/evaluation-plan?job=${encodeURIComponent(job.id)}">${['running','queued'].includes(job.status)?'查看报告生成进度':'补生成中文报告'}</a></section>`:'';
+      return pending+summary+nativeComparison(models)+`<div class="ur-overview-heading"><h2>典型问题用例</h2><p class="ur-muted">通过具体画面查看问题，点击可回看对应视频</p></div><ol class="ur-ranked-models">${cards}</ol>`+nativeBoundaries();
+    }
+    function nativeResult(r){
+      const ed=r.reading;
+      const main=ed?`<p class="ur-muted">${esc(ed.strength)}</p><ul class="ur-native-main">${ed.main_issues.slice(0,2).map(t=>`<li>${esc(t)}</li>`).join('')}</ul><details class="ur-native-fold"><summary>详细问题 · ${ed.issues.length} 项</summary><div class="ur-native-fold-body">${ed.issues.map(i=>`<section class="ur-native-issue"><p class="ur-muted">${esc(i.category)}</p><h4>${esc(i.title)}</h4><dl class="ur-comparison"><dt>原本要求</dt><dd>${esc(i.expected)}</dd><dt>评测观察</dt><dd>${esc(i.observed)}</dd></dl></section>`).join('')}</div></details>`:'';
+      return `<section class="ur-result ur-native-result"><header><h3>${esc(ed?.name||r.model_name)}</h3><span class="ur-native-score">${esc(r.score??'—')}<small> / 10</small></span></header>${r.state!=='scored'?badge(r):''}${main}${ed?`<div class="ur-native-link">${caseButton(r.case_id,'查看视频对比')}</div>`:''}</section>`;
+    }
+    function overview(){
+      if(native)return nativeOverview();
+      const bars=report.models.map(m=>`<div class="ur-rank"><div><b>${esc(m.name)}</b><strong>${m.usable}<small> / ${m.planned} 可用</small></strong></div><progress class="ur-bar" max="${m.planned||1}" value="${m.usable}" aria-label="${esc(m.name)}，${m.usable} / ${m.planned} 条可用"></progress><p>${m.planned ? Math.round(m.usable / m.planned * 100) : 0}% 已确认可用 · ${m.unusable} 不可用 · ${m.no_output} 无有效成片 · ${m.pending} 待确认${tentativeText(m)?`（${tentativeText(m)}）`:''}</p></div>`).join('');
+      const matrixRow=(id,name,parent=false)=>`<tr class="${parent?'ur-parent-row':'ur-child-row'}"><th scope="row">${parent?`<button data-ur-expand="${esc(id)}" aria-expanded="${state.expandedGroups.has(id)}">${state.expandedGroups.has(id)?'−':'+'} ${esc(name)}</button>`:esc(name)}</th>${report.models.map(m=>{
+        const c=parent?report.group_matrix.find(x=>x.model_id===m.model_id&&x.group===id):stats.problem_matrix.find(x=>x.model_id===m.model_id&&x.category===id);
+        if(!c)return '<td>—</td>';
+        const uncertain=c.incomplete_video_count+c.unknown_applicability_count;
+        const cls=c.blocking_video_count?'blocking':c.affected_video_count?'warning':uncertain?'unknown':c.applicable_video_count?'clear':'unknown';
+        const label=c.applicable_video_count?`${c.affected_video_count} / ${c.applicable_video_count}`:'—';
+        const desc=`${m.name}，${name}：已发现 ${c.affected_video_count} 条，其中 ${c.blocking_video_count} 条影响使用；${uncertain} 条检查未完整`;
+        return `<td><button class="ur-cell ${cls}" data-ur-category="${id}" data-ur-model="${esc(m.model_id)}" title="${esc(desc)}" aria-label="${esc(desc)}">${label}${uncertain?'<small>仍有待确认项</small>':''}</button></td>`;
+      }).join('')}</tr>`;
+      const matrix=report.category_groups?Object.entries(report.category_groups).map(([id,g])=>matrixRow(id,g.name,true)+(state.expandedGroups.has(id)?g.categories.map(cat=>matrixRow(cat,report.categories[cat])).join(''):'')).join(''):Object.entries(report.categories).map(([id,name])=>matrixRow(id,name)).join('');
+      const cards=report.models.map(m=>`<article class="ur-model"><header><h3>${esc(m.name)}</h3><span class="ur-state ${m.usable?'usable':'pending'}">${m.usable} / ${m.planned} 可用</span></header><p class="ur-model-summary">${esc(m.text)}</p>${m.strengths.length?`<div class="ur-scene-links"><span>可用场景</span>${m.strengths.map(s=>s.members.usable.map(cid=>caseButton(cid,report.cases.find(c=>c.id===cid).title)).join(' ')).join('')}</div>`:'<p class="ur-muted">本批尚无已确认可用样本支持场景推荐。</p>'}</article>`).join('');
+      const scenes=Object.entries(stats.scenes).map(([scene,s])=>`<tr><th>${esc(scene)}</th>${report.models.map(m=>{const x=s.models.find(v=>v.model_id===m.model_id);return `<td>${x.usable} / ${x.planned}<small>${x.pending?' · '+x.pending+' 待判定':''}</small></td>`;}).join('')}</tr>`).join('');
+      return `<div class="ur-top"><section class="ur-panel"><h2>有几条能用</h2>${bars}<p class="ur-muted">按共同用例中的可用数量排列${stats.provisional?'；有待判定结果，暂不定胜负':''}。</p></section><section class="ur-panel"><h2>最容易出什么问题</h2><p class="ur-muted">已发现问题的视频数 / 适用视频数。点类别展开细项，点数字看用例；同一视频在每个大类内只计一次。</p><div class="ur-table-scroll"><table class="ur-matrix"><thead><tr><th>问题类别</th>${report.models.map(m=>`<th>${esc(m.name)}</th>`).join('')}</tr></thead><tbody>${matrix}</tbody></table></div><p class="ur-legend">橙：已发现问题　红：影响使用　灰：未查完或不适用</p></section></div><div class="ur-models">${cards}</div><section class="ur-panel"><h2>在哪些场景能用</h2><p class="ur-muted">可用条数 / 该场景共同用例数。样本少时只说明本批表现。</p><div class="ur-table-scroll"><table><thead><tr><th>场景</th>${report.models.map(m=>`<th>${esc(m.name)}</th>`).join('')}</tr></thead><tbody>${scenes}</tbody></table></div></section>`;
+    }
+    function matches(c){
+      if(state.query&&!`${c.title} ${c.primary_scene}`.toLowerCase().includes(state.query.toLowerCase()))return false;
+      if(state.filter==='issues'&&!c.has_issue)return false;
+      if(state.filter==='differences'&&!c.has_difference)return false;
+      if(state.filter==='pending'&&!c.has_pending)return false;
+      if(state.category&&!c.in_comparison)return false;
+      if(state.category&&!c.results.some(r=>(!state.model||r.model_id===state.model)&&(r.observations.some(o=>o.finding_state==='problem'&&o.category_ids.some(id=>selectedCategories().includes(id)))||state.includeUnknown&&r.output_state==='available'&&r.category_coverage.some(v=>selectedCategories().includes(v.category)&&(v.applicability==='unknown'||v.applicability==='applicable'&&!v.complete)))))return false;
+      return true;
+    }
+    function resultCard(c,r){
+      if(native)return nativeResult(r);
+      const impactOrder={affects_use:0,undetermined:1,does_not_affect_use:2};
+      const problems=r.observations.filter(o=>o.finding_state==='problem'&&(!state.category||o.category_ids.some(id=>selectedCategories().includes(id)))).sort((a,b)=>impactOrder[a.impact]-impactOrder[b.impact]);
+      const unknown=r.observations.filter(o=>o.finding_state==='uncertain');
+      const positive=r.observations.filter(o=>o.finding_state==='satisfied');
+      const item=o=>{
+        const frame=o.evidence_ids.map(id=>evidence.get(id)).find(e=>e?.kind==='frame'&&safe(media[e.id]));
+        return `<button class="ur-finding ${o.impact==='affects_use'?'blocking':'warning'}" data-ur-finding="${esc(o.id)}" data-ur-model="${esc(r.model_id)}">${frame?`<img class="ur-thumb" loading="lazy" src="${safe(media[frame.id])}" alt="${sec(frame.time_ms)} 秒的观察画面">`:""}${o.expected?`<span class="ur-expected"><b>原本要求</b>${esc(o.expected)}</span>`:""}<span class="ur-actual"><b>${o.finding_state==='problem'?'实际':'观察'}</b>${esc(o.description)}</span>${o.finding_state==='problem'&&o.impact_reason?`<span class="ur-impact"><b>使用影响</b>${esc(o.impact_reason)}</span>`:""}<small>${o.category_ids.map(id=>esc(report.categories[id])).join(' · ')} · ${o.impact==='affects_use'?'影响使用':o.impact==='undetermined'?'影响待确认':o.finding_state==='uncertain'?'尚不能确定':'本次可接受'}</small></button>`;};
+      return `<section class="ur-result"><header><h3>${esc(r.model_name)}</h3>${badge(r)}</header>${Number.isFinite(r.score)?`<p class="ur-muted">综合评分：${r.score} / 10 · 使用结论依据具体问题判断</p>`:""}${r.state==='pending'&&r.decision?.provisional_value?`<p class="ur-tentative">${esc(r.decision.provisional_reason)}<small>这是已有证据支持的使用倾向，不计入已确认可用数量。</small></p>`:r.state==='pending'?`<p class="ur-muted">${esc(r.decision?.reason||'现有材料还不足以给出使用倾向。')}</p>`:""}${r.in_comparison===false?'<p class="ur-muted">不计入共同范围的排名</p>':''}${r.output_state!=='available'?`<p>${esc(r.output_reason)}</p>`:''}${r.assessment_state==='error'?'<p class="ur-warning">检查未完成：有调用出错，不能当作模型错误。</p>':''}${r.assessment_state==='incomplete'?'<p class="ur-muted">已有结论仍保留，其他检查尚未完成。</p>':''}${problems.slice(0,2).map(item).join('')}${problems.length>2?`<details><summary>还有 ${problems.length-2} 个问题</summary>${problems.slice(2).map(item).join('')}</details>`:''}${!problems.length?'<p class="ur-muted">当前筛选下没有已确认问题。</p>':''}${unknown.length?`<details><summary>${unknown.length} 项看不清或还不能确定</summary>${unknown.map(item).join('')}</details>`:''}${positive.length?`<details class="ur-positive"><summary>${positive.length} 项已有正面观察</summary>${positive.map(o=>`<button class="ur-finding" data-ur-finding="${esc(o.id)}" data-ur-model="${esc(r.model_id)}">${esc(o.description)}</button>`).join('')}</details>`:''}<details><summary>逐项要求与检查结果</summary>${r.checks.map(ch=>`<p><b>${esc(standards.get(ch.standard_id)?.text)}</b><br>${esc(({satisfied:'已做到',accepted_deviation:'有偏差，本次可接受',violated:'未做到',uncertain:'尚不能确定',not_checked:'尚未检查',not_applicable:'不适用'})[ch.status])}${ch.reason?`<br><span class="ur-muted">${esc(ch.reason)}</span>`:''}</p>`).join('')}</details></section>`;
+    }
+    function detail(c){
+      const input=inputs[c.id]||{}, videos=[];
+      if(input.source)videos.push({name:'原片',url:input.source});
+      c.results.forEach(r=>videos.push({name:r.model_name,url:media[r.video_evidence_id],label:resultName(r)}));
+      return `<h2>${esc(c.title)}</h2><p class="ur-muted">${esc(c.primary_scene)}${c.in_comparison?'':' · 不在共同排名范围'}</p><div class="ur-videos">${videos.map(v=>`<figure><figcaption>${esc(v.name)} ${esc(v.label||'')}</figcaption>${safe(v.url)?`<video controls preload="metadata" muted playsinline src="${safe(v.url)}" aria-label="${esc(v.name)}视频"></video>`:'<p class="ur-muted">暂无可播放素材</p>'}</figure>`).join('')}</div><div class="ur-playback"><button data-ur-play>同步播放</button><button data-ur-pause>暂停</button><input type="range" aria-label="同步播放位置" min="0" max="${Math.max(...c.results.map(r=>(r.duration_ms||0)/1000),0)}" step="0.1" value="0" data-ur-seek><output data-ur-time>0 秒</output></div><p class="ur-muted">默认静音，可单独开启声音。按相同秒数播放，不会自动对齐剪辑。<span data-ur-play-error></span></p><details><summary>任务要求与参考图</summary>${c.operations.length?`<p class="ur-muted">${esc(c.operations.join('；'))}</p>`:""}<p class="ur-instruction">${esc(input.instruction||report.purpose)}</p><div class="ur-references">${(input.references||[]).filter(safe).map(url=>`<a href="${safe(url)}" target="_blank" rel="noopener"><img loading="lazy" src="${safe(url)}" alt="任务参考图"></a>`).join('')}</div></details><div class="ur-results">${c.results.map(r=>resultCard(c,r)).join('')}</div>`;
+    }
+    function cases(){
+      const rows=report.cases.filter(matches);
+      if(!rows.some(c=>c.id===state.caseId))state.caseId=rows[0]?.id;
+      const c=rows.find(c=>c.id===state.caseId);
+      return `<div class="ur-filters"><input type="search" aria-label="搜索用例" placeholder="搜索用例或场景" value="${esc(state.query)}" data-ur-search><select aria-label="用例筛选" data-ur-filter>${Object.entries(native?{all:'全部用例',pending:'有未完成项'}:{all:'全部用例',issues:'有问题／生成失败',differences:'模型结论或问题类别不同',pending:'尚未判定'}).map(([v,l])=>`<option value="${v}" ${state.filter===v?'selected':''}>${l}</option>`).join('')}</select>${state.category?`<span>${esc(selectedName())}${state.model?' · '+esc(report.models.find(m=>m.model_id===state.model)?.name):''}</span><button data-ur-reset>清除问题筛选</button>`:''}</div><div class="ur-case-layout"><nav aria-label="用例目录">${rows.map(c=>`<button data-ur-case="${esc(c.id)}" aria-current="${c.id===state.caseId}"><b>${esc(c.title)}</b></button>`).join('')||'<p>没有匹配的用例</p>'}</nav><section class="ur-case-detail">${c?detail(c):'<p class="ur-muted">当前筛选下没有匹配用例，可清除筛选查看全部。</p>'}</section></div>`;
+    }
+    function draw(){
+      pause();root.innerHTML=`<article class="ur-report"><header class="ur-header"><div><p class="ur-eyebrow">${esc(reportDisplayTitle(job.name||'视频评测报告',native&&report.mode==='full'))}</p><h1>${esc(native?'视频评测报告':reportDisplayTitle(report.headline))}</h1><p>共同范围：${stats.models.length} 家模型 × ${report.cases.filter(c=>c.in_comparison).length} 条用例</p></div></header>${(native?[]:report.input_notes||[]).map(note=>`<p class="ur-warning">${esc(note)}</p>`).join('')}<nav class="ur-tabs" aria-label="报告视图"><button data-ur-tab="overview" aria-pressed="${state.tab==='overview'}">全局总览</button><button data-ur-tab="cases" aria-pressed="${state.tab==='cases'}">逐例对比</button></nav><p class="ur-scope">${stats.scope_basis==='historical_available_outputs'?'本报告比较已有共同成片，不能据此推算完整生成失败率。':'按共同测试计划统计，生成失败保留在分母中。'}${!native&&stats.models.some(m=>m.decision_basis_counts.historical_assessment)?' 部分结论沿用历史记录，不代表重新评测。':''}${report.summary_status==='unavailable'?(native?' 中文整理未完成，原始评分仍可查看。':' 短评暂未生成，数量和已有问题仍可查看。'):native&&report.editorial?.source==='automatic'?' 中文内容由评测结果自动整理。':''}</p>${state.tab==='overview'?overview():cases()}<dialog class="ur-drawer" aria-label="问题详情"><button data-ur-close>关闭</button><div data-ur-drawer-body></div></dialog></article>`;
+      root.querySelectorAll('video').forEach(v=>v.addEventListener('error',()=>{const e=root.querySelector('[data-ur-play-error]');if(e)e.textContent='部分视频加载失败，可继续查看已有问题。';}));
+      const first=root.querySelector('video');if(first)first.addEventListener('timeupdate',()=>{const slider=root.querySelector('[data-ur-seek]');if(slider){slider.value=first.currentTime;root.querySelector('[data-ur-time]').textContent=first.currentTime.toFixed(1)+' 秒';}});
+    }
+    function seek(t){root.querySelectorAll('video').forEach(v=>{if(v.readyState)v.currentTime=Math.min(t,Number.isFinite(v.duration)?v.duration:t);else v.addEventListener('loadedmetadata',()=>{v.currentTime=Math.min(t,v.duration);},{once:true});});}
+    function showFinding(mid,id){
+      const c=report.cases.find(c=>c.id===state.caseId),r=c.results.find(r=>r.model_id===mid),o=r.observations.find(o=>o.id===id);
+      const frames=[...new Map(o.evidence_ids.map(id=>evidence.get(id)).filter(e=>e&&['frame','reference'].includes(e.kind)).map(e=>[`${e.path}|${e.time_ms}`,e])).values()];
+      const moments=[...new Set(o.occurrences.filter(p=>p.start_ms!==null).map(p=>p.start_ms))].sort((a,b)=>a-b);
+      const peers=c.results.filter(x=>x.model_id!==mid).map(x=>({r:x,items:x.observations.filter(v=>v.category_ids.some(k=>o.category_ids.includes(k))&&v.finding_state==='problem')}));
+      root.querySelector('[data-ur-drawer-body]').innerHTML=`<p>${esc(r.model_name)} · ${esc(c.title)}</p><h2>${esc(o.category_ids.map(id=>report.categories[id]).join(' · ')||'观察详情')}</h2><dl class="ur-comparison">${o.expected?`<dt>原本要求</dt><dd>${esc(o.expected)}</dd>`:""}<dt>实际</dt><dd>${esc(o.description)}</dd><dt>使用影响</dt><dd>${esc(o.impact_reason)}</dd></dl><p>${moments.map(t=>`<button data-ur-jump="${t/1000}">看 ${sec(t)} 秒</button>`).join(' ')||'尚无精确时间位置'}</p><div class="ur-evidence">${frames.filter(e=>safe(media[e.id])).map(e=>`<figure><img loading="lazy" src="${safe(media[e.id])}" alt="${e.kind==='reference'?'参考图':'观察画面'}"><figcaption>${e.time_ms!==null?sec(e.time_ms)+' 秒':'参考材料'}</figcaption></figure>`).join('')}</div><details><summary>查看对应要求原文</summary>${o.standard_ids.map(id=>`<p>${esc(standards.get(id)?.text)}</p>`).join('')}</details><h3>其他模型的同类问题</h3>${peers.map(x=>`<p><b>${esc(x.r.model_name)}</b>：${esc(x.items.map(v=>v.description).join('；')||'未记录同类已确认问题，不代表已经排除')}</p>`).join('')||'<p>本次只有一个模型。</p>'}${o.limitations.length?`<h3>还看不清什么</h3><p>${esc(o.limitations.join('；'))}</p>`:''}`;
+      root.querySelector('dialog').showModal();
+    }
+    root.onclick=async event=>{
+      const b=event.target.closest('button');if(!b)return;
+      if(b.dataset.urExpand){const id=b.dataset.urExpand;state.expandedGroups.has(id)?state.expandedGroups.delete(id):state.expandedGroups.add(id);draw();}
+      else if(b.dataset.urTab){state.tab=b.dataset.urTab;draw();}
+      else if(b.dataset.urCase){state.caseId=b.dataset.urCase;if(state.tab!=='cases'){state.query='';state.filter='all';state.category='';state.model='';}state.tab='cases';draw();if(b.dataset.urExampleTime!==undefined){seek(Number(b.dataset.urExampleTime));root.querySelector('.ur-videos')?.scrollIntoView({block:'center',behavior:'smooth'});}}
+      else if(b.dataset.urCategory){state.category=b.dataset.urCategory;state.model=b.dataset.urModel||'';state.includeUnknown=Boolean(state.model)&&!stats.problem_matrix.some(c=>selectedCategories().includes(c.category)&&c.model_id===state.model&&c.affected_video_count);state.filter='all';state.query='';state.tab='cases';draw();}
+      else if(b.hasAttribute('data-ur-reset')){state.category='';state.model='';draw();}
+      else if(b.hasAttribute('data-ur-pause'))pause();
+      else if(b.hasAttribute('data-ur-play')){const videos=[...root.querySelectorAll('video')];const t=Number(root.querySelector('[data-ur-seek]').value);seek(t);const results=await Promise.allSettled(videos.map(v=>v.play()));const message=root.querySelector('[data-ur-play-error]');if(message)message.textContent=results.some(r=>r.status==='rejected')?'部分视频未能播放，请使用各视频的播放按钮。':'';}
+      else if(b.hasAttribute('data-ur-close'))root.querySelector('dialog').close();
+      else if(b.dataset.urJump!==undefined){root.querySelector('dialog').close();seek(Number(b.dataset.urJump));root.querySelector('.ur-videos').scrollIntoView({block:'center',behavior:'smooth'});}
+      else if(b.dataset.urFinding)showFinding(b.dataset.urModel,b.dataset.urFinding);
+    };
+    root.onchange=event=>{if(event.target.matches('[data-ur-filter]')){state.filter=event.target.value;draw();}};
+    root.oninput=event=>{if(event.target.matches('[data-ur-seek]'))seek(Number(event.target.value));if(event.target.matches('[data-ur-search]')){state.query=event.target.value;const pos=event.target.selectionStart;draw();const input=root.querySelector('[data-ur-search]');input.focus();input.setSelectionRange(pos,pos);}};
+    draw();
+  }
+  return {mount};
+})();

@@ -1,0 +1,1 @@
+window.STATIC_SNAPSHOT={"report_catalog":[{"title":"创意商品广告","href":"ads/","cases":9,"models":4},{"title":"原视频换脸","href":"face/","cases":3,"models":3},{"title":"电商真人带货","href":"commerce/","cases":10,"models":4}],"workbench_url":"http://192.168.1.198:8786/"};
