@@ -178,15 +178,15 @@ window.UnifiedReading = (() => {
         const figure=v.closest('figure'),play=figure.querySelector('[data-ur-single-play]');
         const update=()=>{play.textContent=v.paused?'播放':'暂停';play.setAttribute('aria-label',play.textContent+figure.querySelector('figcaption').textContent);};
         v.addEventListener('play',()=>{timelineVideo=v;update();});v.addEventListener('pause',update);v.addEventListener('ended',update);
-        v.addEventListener('error',()=>{root.querySelector('[data-ur-play-error]').textContent='部分视频加载失败，可继续阅读报告。';v.controls=true;});
-        v.addEventListener('loadedmetadata',()=>{v.style.aspectRatio=v.videoWidth+'/'+v.videoHeight;updateDuration();});
+        v.addEventListener('error',()=>{if(!root.contains(v))return;root.querySelector('[data-ur-play-error]').textContent='部分视频加载失败，可继续阅读报告。';v.controls=true;});
+        v.addEventListener('loadedmetadata',()=>{if(!root.contains(v))return;v.style.aspectRatio=v.videoWidth+'/'+v.videoHeight;updateDuration();});
         v.addEventListener('click',()=>v.paused?v.play().catch(playError):v.pause());
         v.addEventListener('fullscreenchange',()=>{v.controls=document.fullscreenElement===v;});
         v.addEventListener('webkitendfullscreen',()=>{v.controls=false;});
         v.controls=false;
       });
       const updateDuration=()=>{const lengths=comparisonVideos.map(v=>v.duration).filter(Number.isFinite);if(lengths.length)root.querySelector('[data-ur-seek]').max=Math.max(...lengths);};
-      timelineVideo=comparisonVideos[0];comparisonVideos.forEach(v=>v.addEventListener('timeupdate',()=>{if(timelineVideo!==v)return;const slider=root.querySelector('[data-ur-seek]');slider.value=v.currentTime;root.querySelector('[data-ur-time]').textContent=v.currentTime.toFixed(1)+' 秒';}));
+      timelineVideo=comparisonVideos[0];comparisonVideos.forEach(v=>v.addEventListener('timeupdate',()=>{if(!root.contains(v)||timelineVideo!==v)return;const slider=root.querySelector('[data-ur-seek]');slider.value=v.currentTime;root.querySelector('[data-ur-time]').textContent=v.currentTime.toFixed(1)+' 秒';}));
     }
     function playError(){const e=root.querySelector('[data-ur-play-error]');if(e)e.textContent='视频暂未能播放，请稍后重试或打开单路视频。';}
     function seek(t){root.querySelectorAll('.ur-videos video').forEach(v=>{if(v.readyState)v.currentTime=Math.min(t,Number.isFinite(v.duration)?v.duration:t);else v.addEventListener('loadedmetadata',()=>{v.currentTime=Math.min(t,v.duration);},{once:true});});}
