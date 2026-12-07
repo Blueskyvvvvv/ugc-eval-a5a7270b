@@ -1407,9 +1407,6 @@ body[data-share] #page-board [data-design="new"],body[data-share] #page-board [d
 body[data-share="automatic"] #page-board { display:none; }
 
 .task-intro-card { position:relative; }
-.task-intro-card:has(.task-open:hover),.task-intro-card:has(.task-open:focus-visible) { border-color:var(--accent); }
-.task-open::after { content:""; position:absolute; inset:0; border-radius:14px; }
-.task-latest-report { position:relative; z-index:1; }
 .task-intro-card .task-description { line-height:1.65; margin:8px 0 16px; }
 .task-example { border-block:1px solid var(--line); padding:14px 0; }
 .task-example h3 { margin:0; font-size:15px; }.task-example h3 small { font-size:12px; font-weight:500; color:var(--muted); margin-right:10px; }
@@ -1418,7 +1415,14 @@ body[data-share="automatic"] #page-board { display:none; }
 .task-example figure { margin:0; flex:0 1 108px; min-width:0; }
 .task-example img,.task-example video { display:block; width:100%; height:100px; object-fit:contain; background:#151210; border-radius:6px; }
 .task-example figcaption { margin-top:4px; color:var(--ink-2); font-size:12px; }
-.task-intro-card footer { margin-top:16px; justify-content:space-between; }
+.task-intro-card footer { margin-top:16px; gap:16px; }
+.task-intro-card footer>.dim { flex:1 1 180px; font-size:13px; }
+.task-card-actions { display:flex; align-items:center; justify-content:flex-end; gap:16px; margin-left:auto; flex-wrap:wrap; }
+.task-card-actions a { white-space:nowrap; }
+.task-detail-link { color:var(--ink-2); font-size:13px; padding:8px 0; }
+.task-detail-link:hover { color:var(--accent); }
+.task-card-actions .btn { margin:0; }
+@media(max-width:600px){.task-intro-card footer>.dim{flex-basis:100%}.task-card-actions{width:100%}}
 .task-progress { margin-top:12px; }.task-progress summary { cursor:pointer; }
 .report-compared-models { margin:4px 0 10px; color:var(--ink-2); overflow-wrap:anywhere; }
 .report-compared-models strong { margin-right:6px; color:var(--ink); }
@@ -1584,7 +1588,6 @@ body[data-share="automatic"] #page-board { display:none; }
 
 /* 测试集与报告共用的简介和返回区域。 */
 .task-description{color:var(--ink-2);line-height:1.8}
-.task-intro-card footer{gap:14px}
 .task-reports-page>header{margin:28px 0}
 #task-reports-description{max-width:850px;line-height:1.9;color:var(--ink-2)}
 .auto-workspace-bar{background:var(--bg);border:0}

@@ -71,9 +71,11 @@ function reportListLink(key,label='查看对比报告',style='btn primary') {
   return `<a class="${style}" href="#reports=${route(key)}">${escapeHtml(label)}</a>`;
 }
 function reportGroupKey(report) { return report.task_key || report.job_id; }
-function latestFullReportLink(reports,key) {
-  const latest=reports.find(r=>r.engine==='VideoArgus'&&r.mode==='full');
-  return latest?`<a class="btn primary task-latest-report" href="#automatic-evaluation=${route(latest.job_id)}&amp;reports=${route(key)}">最新报告</a>`:'';
+function taskCardActions(reports,key,extra='') {
+  const latest=reports.find(r=>r.mode==='full');
+  const href=latest&&(latest.shared_href||'#automatic-evaluation='+route(latest.job_id)+'&reports='+route(key));
+  return `<div class="task-card-actions">${extra}${reportListLink(key,'测试集详情 →','task-detail-link')}
+    ${latest?`<a class="btn primary task-latest-report" href="${escapeHtml(href)}">查看最新报告</a>`:''}</div>`;
 }
 
 function taskModelCoverage(task) {
@@ -173,18 +175,16 @@ function completedReportCard(reports) {
   return `<article class="board-card task-intro-card"><header><span class="type-badge">${escapeHtml(report.type)}</span></header>
     <h2>${escapeHtml(report.display_name)}</h2><p class="task-description">${escapeHtml(report.description||'')}</p>
     ${taskExample(report.example,{compact:true})}
-    <footer><span class="dim">${report.mode==='full'?`最新报告 · ${report.case_count} 条用例 · ${report.models.length} 家模型`:`${reports.length} 份旧版报告`}</span>
-      ${latestFullReportLink(reports,reportGroupKey(report))}
-      ${reportListLink(reportGroupKey(report),'查看任务','btn primary task-open')}</footer></article>`;
+    <footer><span class="dim">${report.mode==='full'?`${report.case_count} 条用例 · ${report.models.length} 家模型`:`${reports.length} 份旧版报告`}</span>
+      ${taskCardActions(reports,reportGroupKey(report))}</footer></article>`;
 }
 function materialCard(task) {
   const info=task.intake;
   return `<article class="board-card task-intro-card"><header><span class="type-badge">${escapeHtml(info.type)}</span></header>
     <h2>${escapeHtml(task.display_name)}</h2><p class="task-description">${escapeHtml(task.description)}</p>
     ${taskExample(intakeExample(task),{compact:true})}
-    <footer><span class="dim">${(()=>{const latest=(state.reportGroups.get(task.task_id)||[]).find(r=>r.mode==='full');return latest?`最新报告 · ${latest.case_count} 条用例 · ${latest.models.length} 家模型`:`素材库 · ${info.case_count} 条用例 · ${info.video_count} 条成片`;})()}</span>
-    ${latestFullReportLink(state.reportGroups.get(task.task_id)||[],task.task_id)}
-    ${reportListLink(task.task_id,'查看任务')}</footer></article>`;
+    <footer><span class="dim">${(()=>{const latest=(state.reportGroups.get(task.task_id)||[]).find(r=>r.mode==='full');return latest?`${latest.case_count} 条用例 · ${latest.models.length} 家模型`:`素材库 · ${info.case_count} 条用例 · ${info.video_count} 条成片`;})()}</span>
+    ${taskCardActions(state.reportGroups.get(task.task_id)||[],task.task_id)}</footer></article>`;
 }
 
 async function showMaterials(key) {
@@ -242,9 +242,9 @@ function renderBoard() {
   const completed=[...state.reportGroups.entries()].filter(([key,reports])=>
     !state.tasks.some(task=>task.task_id===key)&&reports.some(visible)).map(([,reports])=>reports);
   const taskCard=t=>{
-    if(t.shared_catalog)return `<article class="board-card task-intro-card"><header><span class="type-badge">${escapeHtml(t.task_type)}</span></header><h2>${escapeHtml(t.display_name)}</h2><p class="task-description">${escapeHtml(t.description)}</p><p class="dim">${t.case_count} 条已记录用例 · ${t.models.length} 家模型</p><footer><span class="dim">${t.reports.filter(r=>r.mode==='full').length} 份完整评测报告 · ${t.reports.filter(r=>r.mode!=='full').length} 份旧版</span>${reportListLink(t.task_id,'查看测试集','btn primary task-open')}</footer></article>`;
+    if(t.shared_catalog)return `<article class="board-card task-intro-card"><header><span class="type-badge">${escapeHtml(t.task_type)}</span></header><h2>${escapeHtml(t.display_name)}</h2><p class="task-description">${escapeHtml(t.description)}</p><p class="dim">${t.case_count} 条已记录用例 · ${t.models.length} 家模型</p><footer><span class="dim">${t.reports.filter(r=>r.mode==='full').length} 份完整评测报告 · ${t.reports.filter(r=>r.mode!=='full').length} 份旧版</span>${taskCardActions(t.reports,t.task_id)}</footer></article>`;
     if(t.intake)return materialCard(t);
-    if(t.evaluation_backend==='automatic')return `<article class="board-card task-intro-card"><header><span class="type-badge">${escapeHtml(t.task_type)}</span></header><h2>${escapeHtml(t.display_name)}</h2><p>${escapeHtml(t.description)}</p><p class="dim">${t.case_count} 条用例 · ${t.entries.length} 家模型</p><footer>${latestFullReportLink(state.reportGroups.get(t.task_id)||[],t.task_id)}${reportListLink(t.task_id,'查看任务')}${designButton('add','+ 添加模型成片',t.task_id)}</footer></article>`;
+    if(t.evaluation_backend==='automatic')return `<article class="board-card task-intro-card"><header><span class="type-badge">${escapeHtml(t.task_type)}</span></header><h2>${escapeHtml(t.display_name)}</h2><p>${escapeHtml(t.description)}</p><p class="dim">${t.case_count} 条用例 · ${t.entries.length} 家模型</p><footer>${taskCardActions(state.reportGroups.get(t.task_id)||[],t.task_id,designButton('add','+ 添加模型成片',t.task_id))}</footer></article>`;
     const flow=taskFlow(t), copy=taskCopy(t,flow);
     const row=state.boardExamples?.get(t.task_id);
     return `<article class="board-card task-intro-card"><header><span class="type-badge">${escapeHtml(designerType(flow))}</span>
@@ -253,8 +253,7 @@ function renderBoard() {
       ${taskExample(inputExample(row),{compact:true})}
       <details class="task-progress"><summary>评测进度 · ${t.entries.length} 组结果</summary>
         ${t.entries.map(e=>groupView(t,e,false)).join('')||'<p class="dim">还没有添加效果</p>'}</details>
-      <footer>${reportListLink(t.task_id,'查看任务')}
-        ${SHARE?'':designButton('add','+ 添加新效果',t.task_id,'','btn')}</footer></article>`;
+      <footer>${taskCardActions(state.reportGroups.get(t.task_id)||[],t.task_id,SHARE?'':designButton('add','+ 添加新效果',t.task_id,'','btn'))}</footer></article>`;
   };
   const rows=[...tasks.map(task=>({group:taskInputGroup(task),html:taskCard(task)})),
     ...completed.map(reports=>({group:taskInputGroup(reports.find(r=>r.example)||reports[0]),html:completedReportCard(reports)}))];

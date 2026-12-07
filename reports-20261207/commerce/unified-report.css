@@ -383,7 +383,6 @@ body[data-static] .share-tasks{grid-template-columns:repeat(auto-fit,minmax(min(
 .ur-pattern-sample h4{min-height:1.75em}
 @media(max-width:760px){.ur-pattern-samples{grid-template-columns:1fr;gap:26px}.ur-pattern-sample+.ur-pattern-sample{padding-top:22px;border-top:1px solid var(--line)}}
 
-body[data-static] .task-intro-card footer>.dim{flex-basis:100%}
 
 #task-detail-example .task-example{border:0;padding:12px 0 20px}
 #task-detail-example .task-example p{display:block;overflow:visible;line-height:1.8;max-width:850px;margin:12px 0}
