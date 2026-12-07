@@ -262,6 +262,24 @@
 .ur-score-row meter::-webkit-meter-bar{background:#242b35;border:0;height:10px;border-radius:8px}
 .ur-score-row meter::-webkit-meter-optimum-value{background:var(--accent);border-radius:8px}
 .ur-score-row meter::-moz-meter-bar{background:var(--accent);border-radius:8px}
+.ur-leading-row{display:grid;grid-template-columns:minmax(210px,1fr) minmax(260px,1.4fr) auto;align-items:center;gap:24px;padding:20px 0;border-bottom:1px solid var(--line)}
+.ur-leading-name{display:flex;align-items:center;gap:12px;font-size:15px}
+.ur-leading-count{display:flex;align-items:center;gap:16px}
+.ur-leading-count meter{flex:1;min-width:40px;height:10px;appearance:none;background:var(--control);border-radius:8px;border:0}
+.ur-leading-count meter::-webkit-meter-bar{background:var(--control);height:10px;border:0;border-radius:8px}
+.ur-leading-count meter::-webkit-meter-optimum-value{background:var(--accent);border-radius:8px}
+.ur-leading-count meter::-moz-meter-bar{background:var(--accent);border-radius:8px}
+.ur-leading-count strong{font-size:25px;color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ur-leading-count small{font-size:12px;color:var(--muted);font-weight:400}
+.ur-leading-meta{display:flex;gap:20px;font-size:13px;color:var(--muted);white-space:nowrap}
+.ur-leading-meta b{color:var(--ink);font-size:16px}
+.ur-ranking-table{width:100%;margin:18px 0;font-size:13px;min-width:620px}
+.ur-ranking-table th,.ur-ranking-table td{text-align:left;padding:12px;border-bottom:1px solid var(--line)}
+.ur-ranking-table small{display:block;color:var(--muted);margin-top:5px}
+.ur-place{white-space:nowrap;color:var(--muted)}
+.ur-place-leading{color:var(--accent);font-weight:650}
+@media(max-width:1100px){.ur-leading-row{grid-template-columns:minmax(180px,1fr) minmax(250px,1.4fr);gap:12px}.ur-leading-meta{grid-column:2}}
+@media(max-width:600px){.ur-leading-row{grid-template-columns:minmax(0,1fr);gap:12px}.ur-leading-meta{grid-column:1}.ur-leading-name{font-size:14px}.ur-leading-count{gap:12px}}
 .ur-native .ur-table-scroll{min-width:0;max-width:100%;overflow-x:auto;border:0;border-radius:12px;background:var(--panel-solid);overscroll-behavior-x:contain}
 .ur-native .ur-comparison-table{font-size:14px;line-height:1.75;min-width:790px}
 .ur-native .ur-comparison-table th,.ur-native .ur-comparison-table td{padding:20px;background:none;color:var(--ink-2)}
