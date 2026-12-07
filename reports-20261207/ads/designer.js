@@ -111,6 +111,7 @@ function modelSection(task,reports) {
     return reports.map(r=>(reports.length>1?`<h3>${escapeHtml(reportDisplayTitle(r.report_title||r.display_name,r.mode==='full'))}</h3>`:'')+modelTable(['模型','有成片的用例','本报告中各家都有成片'],r.models.map((name,i)=>
       [autoShortModel(name),r.model_counts?.[i]??'未记录',r.case_count]))).join('');
   }
+  if(task.shared_catalog)return modelTable(['已收录模型'],task.models.map(name=>[autoShortModel(name)]));
   const names=task.entries.map(entryLabel);
   if(!names.length)return '<p class="dim">暂无模型成片。</p>';
   const cases=taskModelCoverage(task);
@@ -134,12 +135,12 @@ function showTaskReports(key) {
   const reports=published.map(r=>({
     title:reportDisplayTitle(r.report_title||r.name||r.display_name,r.mode==='full'),
     full:r.mode==='full',
-    summary:r.mode==='full'?'模型对比、典型问题与逐例分析。':reportDisplayText(r.conclusion),
+    summary:(r.mode==='full'?'模型对比、常见问题与逐例分析。':reportDisplayText(r.conclusion))+(r.local_only?' · 仅工作台可访问（同一 Wi-Fi）':''),
     models:r.models.map(autoShortModel),
     scope:`${r.case_count} 条用例 · ${r.video_count} 条视频`,
-    href:'#automatic-evaluation='+route(r.job_id)+'&reports='+route(key)
+    href:r.shared_href||'#automatic-evaluation='+route(r.job_id)+'&reports='+route(key)
   }));
-  if(task&&task.evaluation_backend!=='automatic'){
+  if(task&&!task.shared_catalog&&task.evaluation_backend!=='automatic'){
     const ready=task.entries.filter(e=>readableRun(task,e));
     if(ready.length)reports.push({title:task.display_name+' · 当前结果对比 · 旧版',
       models:ready.map(entryLabel),
@@ -150,7 +151,9 @@ function showTaskReports(key) {
   $('task-reports-description').textContent=(task?taskCopy(task,taskFlow(task)).description:published[0]?.description)||'';
   const example=task?.intake?intakeExample(task):published.find(r=>r.example)?.example||inputExample(state.boardExamples?.get(key));
   $('task-detail-example').innerHTML=taskExample(example)+(task?.intake?`<a class="link-button" href="#materials=${route(key)}">查看全部用例与成片</a>`:'');
-  $('task-models').innerHTML=modelSection(task,published)+(task&&!task.intake?designButton(task.evaluation_backend==='automatic'?'add':'report',task.evaluation_backend==='automatic'?'+ 添加模型成片':'管理模型与评测',key):'');
+  $('task-models').innerHTML=modelSection(task,published)+(task&&!task.intake&&!SHARE?designButton(task.evaluation_backend==='automatic'?'add':'report',task.evaluation_backend==='automatic'?'+ 添加模型成片':'管理模型与评测',key):'');
+  $('task-models-heading').textContent=SHARE?'已收录模型':'模型成片与新评测';
+  $('task-detail-example').closest('details').hidden=!!task?.shared_catalog;
   if(!SHARE){
     const links = published.filter(r=>!r.method_report).map(r=>({text:r.models.map(autoShortModel).join('、'),search:'source='+route(r.job_id)}));
     if(task?.entries.length && (!task.intake || !links.length))links.unshift({text:'当前模型',search:task.entries.map(e=>'dataset='+route(e.dataset_id)).join('&')});
@@ -160,7 +163,7 @@ function showTaskReports(key) {
   const renderReportLink=r=>`<li><div><h3>${escapeHtml(r.title)}</h3>
     ${r.summary?`<p>${escapeHtml(r.summary)}</p>`:''}<div class="report-list-meta"><span>${escapeHtml(r.models.join('、'))}</span>
     ${r.scope?`<span>${escapeHtml(r.scope)}</span>`:''}</div></div>
-    <a class="btn primary" href="${r.href}">打开报告</a></li>`;
+    <a class="btn primary" href="${escapeHtml(r.href)}">打开报告</a></li>`;
   const current=reports.filter(r=>r.full), old=reports.filter(r=>!r.full);
   $('task-reports-list').innerHTML=current.map(renderReportLink).join('')+(old.length?`<li class="old-report-group"><details ${current.length?'':'open'}><summary>旧版报告（${old.length}）</summary><ul>${old.map(renderReportLink).join('')}</ul></details></li>`:'')||'<li>暂无对比报告，添加模型成片后即可创建评测。</li>';
 }
@@ -215,12 +218,13 @@ async function showMaterials(key) {
 function renderBoard() {
   const search=val('board-search').toLowerCase(), type=val('board-type');
   const tasks=state.tasks.filter(t=>(!type||(t.intake?.type||t.task_type||designerType(taskFlow(t)))===type)&&
-    [t.display_name,t.description,...t.entries.map(entryLabel)].some(x=>x?.toLowerCase().includes(search)));
+    [t.display_name,t.description,...(t.models||[]),...t.entries.map(entryLabel)].some(x=>x?.toLowerCase().includes(search)));
   const visible=report=>(!type||report.type===type)&&
     [report.display_name,report.type,...report.models].some(x=>x.toLowerCase().includes(search));
   const completed=[...state.reportGroups.entries()].filter(([key,reports])=>
     !state.tasks.some(task=>task.task_id===key)&&reports.some(visible)).map(([,reports])=>reports);
   const taskCards=tasks.map(t=>{
+    if(t.shared_catalog)return `<article class="board-card task-intro-card"><header><span class="type-badge">${escapeHtml(t.task_type)}</span></header><h2>${escapeHtml(t.display_name)}</h2><p class="task-description">${escapeHtml(t.description)}</p><p class="dim">${t.case_count} 条已记录用例 · ${t.models.length} 家模型</p><footer><span class="dim">${t.reports.filter(r=>r.mode==='full').length} 份完整评测报告 · ${t.reports.filter(r=>r.mode!=='full').length} 份旧版</span>${reportListLink(t.task_id,'查看测试集','btn primary task-open')}</footer></article>`;
     if(t.intake)return materialCard(t);
     if(t.evaluation_backend==='automatic')return `<article class="board-card task-intro-card"><header><span class="type-badge">${escapeHtml(t.task_type)}</span></header><h2>${escapeHtml(t.display_name)}</h2><p>${escapeHtml(t.description)}</p><p class="dim">${t.case_count} 条用例 · ${t.entries.length} 家模型</p><footer>${latestFullReportLink(state.reportGroups.get(t.task_id)||[],t.task_id)}${reportListLink(t.task_id,'查看任务')}${designButton('add','+ 添加模型成片',t.task_id)}</footer></article>`;
     const flow=taskFlow(t), copy=taskCopy(t,flow);
@@ -249,6 +253,12 @@ function designerControls(task) {
     <details class="report-rules"><summary>评测维度与扣分说明</summary>${rulesView(flow,true)}<p>${escapeHtml((flow?.metadata?.open_questions||[]).join(' ')||taskCopy(task,flow).boundary)}</p></details>`;
 }
 async function loadDesignerData() {
+  if(window.STATIC_SNAPSHOT?.task_catalog){
+    const tasks=window.STATIC_SNAPSHOT.task_catalog.map(t=>({...t,shared_catalog:true,entries:[]}));
+    Object.assign(state,{tasks,reportGroups:new Map(tasks.map(t=>[t.task_id,t.reports])),cases:[],datasets:[],flows:[],runs:[],boardExamples:new Map()});
+    $('board-type').innerHTML=pickOption('','全部评测类型')+[...new Set(tasks.map(t=>t.task_type))].map(type=>pickOption(type,type)).join('');
+    return;
+  }
   const taskPath=SHARE?'tasks':'tasks?with_reports=1';
   const [items,cases,datasets,flows,runs]=await Promise.all([taskPath,'cases','datasets','flows','runs'].map(k=>api('/api/'+k)));
   const tasks=items.filter(item=>!item.job_id);

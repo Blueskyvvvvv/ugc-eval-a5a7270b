@@ -386,3 +386,10 @@ body[data-static] .share-tasks{grid-template-columns:repeat(auto-fit,minmax(min(
 .ur-native .ur-pattern-samples>.ur-example{margin:0}
 .ur-pattern-sample h4{min-height:1.75em}
 @media(max-width:760px){.ur-pattern-samples{grid-template-columns:1fr;gap:26px}.ur-pattern-sample+.ur-pattern-sample{padding-top:22px;border-top:1px solid var(--line)}}
+
+body[data-static] .task-intro-card{background:var(--panel-solid);border:0;box-shadow:none}
+body[data-static] .task-description{color:var(--ink-2);line-height:1.8}
+body[data-static] .task-intro-card footer{gap:14px}
+body[data-static] .task-intro-card footer>.dim{flex-basis:100%}
+body[data-static] .task-reports-page>header{margin:28px 0}
+body[data-static] #task-reports-description{max-width:850px;line-height:1.9;color:var(--ink-2)}

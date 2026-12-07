@@ -2700,16 +2700,17 @@ async function initAutomaticReportShare(requestedCase=new URLSearchParams(locati
 }
 async function init() {
   try {
-    if(window.STATIC_SNAPSHOT?.report_catalog) {
+    if(window.STATIC_SNAPSHOT?.task_catalog) {
       const snapshot=window.STATIC_SNAPSHOT;
-      $('page-board').innerHTML=`<header class="board-head"><div class="brand"><span class="mark">评</span><strong>设计评测报告</strong></div><a class="btn primary" href="${escapeHtml(snapshot.workbench_url)}" target="_blank" rel="noopener">提交新任务</a></header><p class="dim board-intro">查看三份最新完整评测报告。提交新任务需连接工作台所在 Wi-Fi，并保持工作台运行。</p><h1>最新评测报告</h1><div class="share-tasks">${snapshot.report_catalog.map(r=>`<a class="share-task" href="${escapeHtml(r.href)}"><b>${escapeHtml(r.title)}</b><span class="dim">${r.cases} 条用例 · ${r.models} 家模型</span><span>查看报告 →</span></a>`).join('')}</div>`;
-      return;
+      $('page-board').querySelector('.board-head').innerHTML=`<div class="brand"><span class="mark">评</span><strong>设计评测工作台</strong></div><a class="btn primary" href="${escapeHtml(snapshot.workbench_url)}" target="_blank" rel="noopener">提交新任务</a>`;
+      $('page-board').querySelector('.board-intro').textContent='先选择任务测试集，查看任务简介与对应报告。提交新任务及查看未发布的旧版报告需连接工作台所在 Wi-Fi。';
+      $('page-board').querySelector('h1').textContent='任务测试集';
     }
     if(AUTOMATIC_REPORT_SHARE) {
       await initAutomaticReportShare();
       if(window.STATIC_SNAPSHOT?.report_home) {
         const link=document.createElement('a');
-        link.className='btn small';link.href=window.STATIC_SNAPSHOT.report_home;link.textContent='← 全部报告';
+        link.className='btn small';link.href=window.STATIC_SNAPSHOT.report_home;link.textContent='← 返回任务测试集';
         document.querySelector('main').prepend(link);
       }
       if(!window.STATIC_SNAPSHOT) state.timer=setInterval(autoPoll,1500);
