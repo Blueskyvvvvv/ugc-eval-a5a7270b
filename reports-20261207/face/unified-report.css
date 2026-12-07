@@ -319,8 +319,8 @@ body:has(.ur-native) .auto-workspace-bar{background:#0b0d10ed;border:0;backdrop-
 .ur-native .ur-filters input,.ur-native .ur-filters select{height:42px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel-solid);font-size:14px;min-width:0}
 .ur-native .ur-filters input{flex:1;max-width:360px}.ur-native .ur-filters select{flex:0 0 160px}
 .ur-native .ur-case-layout{gap:28px;align-items:start}
-.ur-native .ur-case-layout>nav{gap:4px}
-.ur-native .ur-case-layout>nav button{padding:12px 14px;box-shadow:none;border:0;border-left:3px solid transparent;background:transparent;color:var(--muted);line-height:1.6}
+.ur-native .ur-case-layout>nav{gap:4px;order:0}
+.ur-native .ur-case-layout>nav button{padding:12px 14px;box-shadow:none;align-items:flex-start;text-align:left;white-space:normal;flex-shrink:0;border:0;border-left:3px solid transparent;background:transparent;color:var(--muted);line-height:1.6}
 .ur-native .ur-case-layout>nav b{font-weight:500}
 .ur-native .ur-case-layout>nav button:hover{background:var(--soft);color:var(--ink)}
 .ur-native .ur-case-layout>nav [aria-current=true]{background:var(--accent-bg);color:var(--accent);border-left-color:var(--accent)}
