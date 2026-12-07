@@ -42,7 +42,7 @@ function groupView(task,entry,control) {
 function taskExample(example, {compact=false}={}) {
   if(!example)return '';
   return `<section class="task-example"><h3><small>用例</small>${escapeHtml(example.title)}</h3>
-    ${example.caption?`<p>${escapeHtml(example.caption)}</p>`:''}
+    ${example.caption?`<p>${compact?'':'<b>任务要求：</b>'}${escapeHtml(example.caption)}</p>`:''}
     ${example.images.length?`<div class="task-example-images">${example.images.map(image=>
       `<figure>${image.kind==='video'?`<video controls playsinline preload="${compact&&image.poster?'none':'metadata'}" ${image.poster?`poster="${escapeHtml(image.poster)}"`:''} src="${escapeHtml(image.uri)}" aria-label="${escapeHtml(image.label)}"></video>`:
         `<img loading="lazy" decoding="async" src="${escapeHtml(image.uri)}" alt="${escapeHtml(image.label)}">`}<figcaption>${escapeHtml(image.label)}</figcaption></figure>`).join('')}</div>`:''}</section>`;
@@ -149,11 +149,12 @@ function showTaskReports(key) {
   switchPage('task-reports');
   $('task-reports-title').textContent=task?.display_name||published[0].display_name;
   $('task-reports-description').textContent=(task?taskCopy(task,taskFlow(task)).description:published[0]?.description)||'';
-  const example=task?.intake?intakeExample(task):published.find(r=>r.example)?.example||inputExample(state.boardExamples?.get(key));
+  const example=task?.example||(task?.intake?intakeExample(task):published.find(r=>r.example)?.example||inputExample(state.boardExamples?.get(key)));
   $('task-detail-example').innerHTML=taskExample(example)+(task?.intake?`<a class="link-button" href="#materials=${route(key)}">查看全部用例与成片</a>`:'');
   $('task-models').innerHTML=modelSection(task,published)+(task&&!task.intake&&!SHARE?designButton(task.evaluation_backend==='automatic'?'add':'report',task.evaluation_backend==='automatic'?'+ 添加模型成片':'管理模型与评测',key):'');
   $('task-models-heading').textContent=SHARE?'已收录模型':'模型成片与新评测';
-  $('task-detail-example').closest('details').hidden=!!task?.shared_catalog;
+  $('task-detail-example').closest('details').hidden=!example;
+  $('task-detail-example').closest('details').open=!!example;
   if(!SHARE){
     const links = published.filter(r=>!r.method_report).map(r=>({text:r.models.map(autoShortModel).join('、'),search:'source='+route(r.job_id)}));
     if(task?.entries.length && (!task.intake || !links.length))links.unshift({text:'当前模型',search:task.entries.map(e=>'dataset='+route(e.dataset_id)).join('&')});

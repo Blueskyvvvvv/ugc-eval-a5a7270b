@@ -393,3 +393,11 @@ body[data-static] .task-intro-card footer{gap:14px}
 body[data-static] .task-intro-card footer>.dim{flex-basis:100%}
 body[data-static] .task-reports-page>header{margin:28px 0}
 body[data-static] #task-reports-description{max-width:850px;line-height:1.9;color:var(--ink-2)}
+
+#task-detail-example .task-example{border:0;padding:12px 0 20px}
+#task-detail-example .task-example p{display:block;overflow:visible;line-height:1.8;max-width:850px;margin:12px 0}
+#task-detail-example .task-example-images{gap:18px;align-items:flex-start}
+#task-detail-example .task-example figure{flex:0 1 200px}
+#task-detail-example .task-example img,#task-detail-example .task-example video{height:auto;max-height:300px;object-fit:contain;background:var(--bg)}
+#task-detail-example .task-example figcaption{margin-top:9px}
+@media(max-width:600px){#task-detail-example .task-example figure{flex:0 1 calc(50% - 9px)}}
