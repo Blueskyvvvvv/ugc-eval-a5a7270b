@@ -28,8 +28,8 @@ window.UnifiedReading = (() => {
     }
     const rankedModels=()=>[...report.models].sort((a,b)=>(Number.isFinite(b.mean_score)?b.mean_score:-Infinity)-(Number.isFinite(a.mean_score)?a.mean_score:-Infinity));
     const nativeCaseTitle=c=>{let title=c.title;for(const m of report.models){const suffix=' · '+m.name.split(' · ').pop();if(title.endsWith(suffix))title=title.slice(0,-suffix.length);}return title;};
-    function nativeExamples(m, problemTitle){
-      const examples=(m.reading?.examples||[]).filter(ex=>ex.kind==='issue'&&(!problemTitle||ex.problem_title===problemTitle));
+    function nativeExamples(m, problemTitle, caseId, compact=false){
+      const examples=(m.reading?.examples||[]).filter(ex=>ex.kind==='issue'&&(!problemTitle||ex.problem_title===problemTitle)&&(!caseId||ex.case_id===caseId)&&ex.frame_ids.some(id=>evidence.has(id)&&safe(media[id]))).slice(0,caseId?1:Infinity);
       return examples.length?`<div class="ur-examples">${examples.map(ex=>{
         const c=report.cases.find(c=>c.id===ex.case_id);
         const frames=ex.frame_ids.map(id=>evidence.get(id)).filter(e=>e&&safe(media[e.id]));
@@ -37,17 +37,28 @@ window.UnifiedReading = (() => {
         const criteria=c.results.find(r=>r.model_id===m.model_id)?.criteria||[];
         const caption=ex.criterion_ids.reduce((text,id)=>text.replaceAll(id,criteria.find(q=>q.id===id)?.label||id),ex.caption);
         const multiReference=(inputs[c.id]?.references?.length||0)>1;
-        return `<section class="ur-example"><div class="ur-example-heading"><span class="ur-example-kind ${esc(ex.kind)}">问题示例</span><span>${esc(nativeCaseTitle(c))}</span></div><h4>${display(ex.title)}</h4><div class="ur-example-frames">${frames.map(e=>`<button type="button" data-ur-case="${esc(c.id)}" data-ur-target-model="${esc(m.model_id)}" data-ur-example-time="${e.time_ms/1000}" aria-label="查看${esc(m.name)} · ${esc(nativeCaseTitle(c))} · ${sec(e.time_ms)}秒的视频"><img loading="lazy" src="${safe(media[e.id])}" alt="${display(ex.title)}，${sec(e.time_ms)}秒的画面"><i class="ur-frame-play" aria-hidden="true">▶</i><span>${sec(e.time_ms)} 秒 ↗</span></button>`).join('')}</div>${multiReference?'<p class="ur-example-boundary">多参考图用例：人物／商品一致性尚未完成正确对照；原评分中的相关判断不能视为已确认差异。</p>':''}<p>${display(caption)}</p><div class="ur-example-footer"><span>点击画面查看视频对比</span></div></section>`;
+        const frameHtml=frames.map(e=>`<button type="button" data-ur-case="${esc(c.id)}" data-ur-target-model="${esc(m.model_id)}" data-ur-example-time="${e.time_ms/1000}" aria-label="查看${esc(m.name)} · ${esc(nativeCaseTitle(c))} · ${sec(e.time_ms)}秒的视频"><img loading="lazy" src="${safe(media[e.id])}" alt="${display(ex.title)}，${sec(e.time_ms)}秒的画面"><i class="ur-frame-play" aria-hidden="true">▶</i><span>${sec(e.time_ms)} 秒 ↗</span></button>`);
+        return `<section class="ur-example"><div class="ur-example-heading"><span class="ur-example-kind ${esc(ex.kind)}">问题示例</span><span>${esc(nativeCaseTitle(c))}</span></div><h4>${display(ex.title)}</h4><div class="ur-example-frames">${(compact?frameHtml.slice(0,1):frameHtml).join('')}</div>${multiReference?'<p class="ur-example-boundary">多参考图用例：人物／商品一致性尚未完成正确对照；原评分中的相关判断不能视为已确认差异。</p>':''}${compact?`<details class="ur-native-fold"><summary>查看画面说明${frameHtml.length>1?'与更多截图':''}</summary><p>${display(caption)}</p>${frameHtml.length>1?`<div class="ur-example-frames">${frameHtml.slice(1).join('')}</div>`:''}</details>`:`<p>${display(caption)}</p>`}<div class="ur-example-footer"><span>点击画面查看视频对比</span></div></section>`;
       }).join('')}</div>`:'';
     }
     function nativePatternCase(m,g){
-      const illustrated=nativeExamples(m,g.title);
-      if(illustrated)return illustrated;
-      const cid=g.case_ids[0],c=report.cases.find(c=>c.id===cid),r=c?.results.find(r=>r.model_id===m.model_id);
-      if(!r)return '';
-      const video=media[r.video_evidence_id],refs=g.issue_ids.filter(id=>id.startsWith(cid+'/'+m.model_id+'/'));
-      const issues=refs.map(id=>r.reading?.issues?.[Number(id.split('/').pop().slice(1))-1]).filter(Boolean);
-      return `<div class="ur-pattern-case"><p><span class="ur-example-kind issue">用例回看</span> ${esc(nativeCaseTitle(c))}</p><p>${issues.map(i=>esc(i.title)).join('；')}</p>${safe(video)?`<video controls playsinline preload="none" ${poster(r.video_evidence_id)} src="${safe(video)}" aria-label="${esc(nativeCaseTitle(c))}：${esc(g.title)}"></video>`:''}<div class="ur-native-link">${caseButton(cid,'打开该用例对比',m.model_id)}</div></div>`;
+      const candidates=[...new Set(g.case_ids)].map(cid=>{
+        const c=report.cases.find(c=>c.id===cid),r=c?.results.find(r=>r.model_id===m.model_id);
+        const issues=g.issue_ids.filter(id=>id.startsWith(cid+'/'+m.model_id+'/')).map(id=>r?.reading?.issues?.[Number(id.split('/').pop().slice(1))-1]).filter(Boolean);
+        const illustrated=(m.reading?.examples||[]).some(ex=>ex.kind==='issue'&&ex.problem_title===g.title&&ex.case_id===cid&&ex.frame_ids.some(id=>evidence.has(id)&&safe(media[id])));
+        return {cid,c,r,issues,illustrated};
+      }).filter(x=>x.r&&x.issues.length).sort((a,b)=>Number(b.illustrated)-Number(a.illustrated));
+      const selected=candidates.slice(0,1);
+      if(candidates.length>1){
+        const rest=candidates.slice(1),first=selected[0];
+        // 优先复用问题配图；同等条件下选择不同问题表现的另一条视频。
+        selected.push(rest.find(x=>x.illustrated===rest[0].illustrated&&x.issues[0].title!==first.issues[0].title)||rest[0]);
+      }
+      return `<div class="ur-pattern-samples">${selected.map(({cid,c,r,issues,illustrated})=>{
+        if(illustrated)return `<div class="ur-pattern-sample" data-ur-sample-case="${esc(cid)}">${nativeExamples(m,g.title,cid,true)}</div>`;
+        const cover=preview(r.video_evidence_id),coverUrl=cover&&safe(media[cover.id]);
+        return `<section class="ur-pattern-sample ur-example" data-ur-sample-case="${esc(cid)}"><div class="ur-example-heading"><span class="ur-example-kind issue">用例回看</span><span>${esc(nativeCaseTitle(c))}</span></div><h4>${display(issues[0].title)}</h4>${coverUrl?`<div class="ur-example-frames"><button type="button" data-ur-case="${esc(cid)}" data-ur-target-model="${esc(m.model_id)}" aria-label="回看${esc(m.name)} · ${esc(nativeCaseTitle(c))}"><img loading="lazy" src="${coverUrl}" alt="视频封面，非问题定位截图"><i class="ur-frame-play" aria-hidden="true">▶</i><span>回看视频 ↗</span></button></div>`:''}<p class="ur-muted">${coverUrl?'视频封面 · ':''}暂无对应问题截图，点击回看原片。</p><details class="ur-native-fold"><summary>查看已有问题记录</summary>${issues.map(i=>`<h4>${display(i.title)}</h4><p>${display(i.observed)}</p>`).join('')}</details><div class="ur-native-link">${caseButton(cid,'打开该用例对比',m.model_id)}</div></section>`;
+      }).join('')}</div>`;
     }
     function nativePatterns(m){
       const groups=m.reading?.problem_patterns;
