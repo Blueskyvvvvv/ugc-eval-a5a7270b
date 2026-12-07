@@ -222,11 +222,7 @@
 
 .ur-table-brief{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.7}
 
-/* 报告统一使用中性深灰；颜色只承担重点与状态提示。 */
-body:has(.ur-native),body[data-static]{--bg:#0b0d10;--panel-solid:#14171d;--panel:#181c23;--soft:#ffffff05;--ink:#edf0f5;--ink-2:#c2c8d1;--muted:#98a2b1;--line:#ffffff12;--line-2:#ffffff0b;--accent:#e8b66a;--accent-ink:#f3cc91;--accent-bg:#e8b66a12;--on-accent:#20170b;--sand:#e8b66a;--warn:#e8b66a;--warn-bg:#e8b66a0c;--ok:#8fc8ae;--ok-bg:#8fc8ae0c;background:#0b0d10;color:var(--ink)}
-body:has(.ur-native)::before,body:has(.ur-native)::after,body[data-static]::before,body[data-static]::after{display:none}
-body:has(.ur-native) .app,body[data-static] .app{background:none}
-body:has(.ur-native) .auto-workspace-bar{background:#0b0d10ed;border:0;backdrop-filter:blur(12px)}
+/* 报告沿用共用主题，只保留阅读布局。 */
 .ur-native{font-size:15px;line-height:1.75;padding:28px 12px;background:none;border:0;border-radius:0;overflow-wrap:break-word}
 .ur-native .ur-header{padding:12px 0 24px;border:0}
 .ur-native h1{font-size:32px;font-weight:750;letter-spacing:-.02em}
@@ -235,8 +231,8 @@ body:has(.ur-native) .auto-workspace-bar{background:#0b0d10ed;border:0;backdrop-
 .ur-report-meta{display:flex;gap:20px;flex-wrap:wrap}
 .ur-report-meta>span{font-size:12px;color:var(--muted)}
 .ur-report-meta b{font-size:15px;color:var(--ink);margin-right:4px}
-.ur-native button{border-color:transparent;background:#20252e;border-radius:8px}
-.ur-native button:hover{background:#2a303a;border-color:transparent}
+.ur-native button{border-color:transparent;background:var(--control);border-radius:8px}
+.ur-native button:hover{background:var(--control-hover);border-color:transparent}
 .ur-native .ur-tabs{gap:6px;border:0;margin:4px 0 12px}
 .ur-native .ur-tabs button{padding:10px 20px;font-weight:600;background:transparent;color:var(--muted)}
 .ur-native .ur-tabs button[aria-pressed=true]{background:var(--accent-bg);color:var(--accent);border:0}
@@ -311,7 +307,7 @@ body:has(.ur-native) .auto-workspace-bar{background:#0b0d10ed;border:0;backdrop-
 .ur-native .ur-native-fold-body{padding:12px 0}
 .ur-native .ur-native-fold-body h4{font-size:14px;margin:16px 0 8px}
 .ur-native .ur-native-link{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.ur-native .ur-native-link button{font-size:12px;color:var(--ink-2);background:#20252e;border:0}
+.ur-native .ur-native-link button{font-size:12px;color:var(--ink-2);background:var(--control);border:0}
 .ur-native .ur-pattern-case{margin:16px 0 10px}
 .ur-native .ur-pattern-case>p{font-size:13px;color:var(--ink-2);max-width:85ch}
 .ur-native .ur-pattern-case video{display:block;width:auto;max-width:100%;max-height:230px;background:#0b0d10;border-radius:8px;margin-top:14px}
@@ -387,12 +383,7 @@ body[data-static] .share-tasks{grid-template-columns:repeat(auto-fit,minmax(min(
 .ur-pattern-sample h4{min-height:1.75em}
 @media(max-width:760px){.ur-pattern-samples{grid-template-columns:1fr;gap:26px}.ur-pattern-sample+.ur-pattern-sample{padding-top:22px;border-top:1px solid var(--line)}}
 
-body[data-static] .task-intro-card{background:var(--panel-solid);border:0;box-shadow:none}
-body[data-static] .task-description{color:var(--ink-2);line-height:1.8}
-body[data-static] .task-intro-card footer{gap:14px}
 body[data-static] .task-intro-card footer>.dim{flex-basis:100%}
-body[data-static] .task-reports-page>header{margin:28px 0}
-body[data-static] #task-reports-description{max-width:850px;line-height:1.9;color:var(--ink-2)}
 
 #task-detail-example .task-example{border:0;padding:12px 0 20px}
 #task-detail-example .task-example p{display:block;overflow:visible;line-height:1.8;max-width:850px;margin:12px 0}
