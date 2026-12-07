@@ -6,11 +6,11 @@
   <title>设计评测工作台</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="workbench.css">
-  <script src="designer.js?v=20261207-task-examples-1" defer></script>
-  <link rel="stylesheet" href="unified-report.css?v=20261207-task-examples-1">
-  <script src="unified-report.js?v=20261207-task-examples-1" defer></script>
-  <script src="snapshot.js?v=20261207-task-examples-1" defer></script>
-  <script src="workbench.js?v=20261207-task-examples-1" defer></script>
+  <script src="designer.js?v=20261207-input-groups-1" defer></script>
+  <link rel="stylesheet" href="unified-report.css?v=20261207-input-groups-1">
+  <script src="unified-report.js?v=20261207-input-groups-1" defer></script>
+  <script src="snapshot.js?v=20261207-input-groups-1" defer></script>
+  <script src="workbench.js?v=20261207-input-groups-1" defer></script>
 </head>
 <body data-share="automatic" data-static="1">
 <div class="app">
@@ -22,6 +22,7 @@
   <p class="dim board-intro">点击「最新报告」查看模型对比；准备好任务要求与各模型成片后，可新建评测。</p>
   <div class="board-tools"><h1>评测任务看板</h1>
     <input id="board-search" type="search" placeholder="搜索任务或模型" aria-label="搜索任务或模型">
+    <select id="board-input" aria-label="筛选任务输入"></select>
     <select id="board-type" aria-label="筛选评测类型"></select>
     <button class="link-button" data-design="archived">已删除任务</button></div>
   <div id="board-cards" class="board-grid"><p class="dim">正在读取评测任务…</p></div>

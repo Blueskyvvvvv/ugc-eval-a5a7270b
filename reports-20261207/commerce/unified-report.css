@@ -401,3 +401,11 @@ body[data-static] #task-reports-description{max-width:850px;line-height:1.9;colo
 #task-detail-example .task-example img,#task-detail-example .task-example video{height:auto;max-height:300px;object-fit:contain;background:var(--bg)}
 #task-detail-example .task-example figcaption{margin-top:9px}
 @media(max-width:600px){#task-detail-example .task-example figure{flex:0 1 calc(50% - 9px)}}
+
+/* 测试集按输入形式分组，卡片仍使用工作台原有布局。 */
+#board-cards{display:block}
+.board-input-group{margin:0 0 36px}
+.board-input-heading{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding-top:8px}
+.board-input-heading h2{font-size:19px;margin:0;color:var(--ink)}
+.board-input-heading h2::before{content:"";display:inline-block;width:3px;height:18px;background:#d9a55c;margin-right:10px;vertical-align:-2px;border-radius:2px}
+.board-input-heading span{color:var(--muted);font-size:13px;white-space:nowrap}

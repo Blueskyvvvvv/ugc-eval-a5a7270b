@@ -216,15 +216,32 @@ async function showMaterials(key) {
   renderCase();
 }
 
+function taskInputGroup(task) {
+  const label=media=>[media.source_video?'原视频':'',media.reference_images?.length?'参考图':'','文本'].filter(Boolean).join(' + ');
+  const ids=new Set((task.entries||[]).flatMap(entry=>state.datasets.find(d=>d.dataset_id===entry.dataset_id)?.case_ids||[]));
+  const samples=state.cases.filter(row=>ids.has(row.case_id));
+  const first=state.boardExamples?.get(task.task_id);
+  if(!samples.length&&first)samples.push(first);
+  const groups=[...new Set(samples.map(row=>label(row.sample.media)))];
+  if(groups.length)return groups.length===1?groups[0]:'混合输入';
+  // 归档报告只保留示例素材；成片不能算作任务的输入视频。
+  const example=task.example||task.intake?.example;
+  if(example){
+    return label({source_video:example.images.some(m=>m.kind==='video'&&m.label==='原视频'),
+      reference_images:example.images.filter(m=>m.kind!=='video')});
+  }
+  return '输入待补充';
+}
 function renderBoard() {
   const search=val('board-search').toLowerCase(), type=val('board-type');
+  const input=val('board-input');
   const tasks=state.tasks.filter(t=>(!type||(t.intake?.type||t.task_type||designerType(taskFlow(t)))===type)&&
     [t.display_name,t.description,...(t.models||[]),...t.entries.map(entryLabel)].some(x=>x?.toLowerCase().includes(search)));
   const visible=report=>(!type||report.type===type)&&
     [report.display_name,report.type,...report.models].some(x=>x.toLowerCase().includes(search));
   const completed=[...state.reportGroups.entries()].filter(([key,reports])=>
     !state.tasks.some(task=>task.task_id===key)&&reports.some(visible)).map(([,reports])=>reports);
-  const taskCards=tasks.map(t=>{
+  const taskCard=t=>{
     if(t.shared_catalog)return `<article class="board-card task-intro-card"><header><span class="type-badge">${escapeHtml(t.task_type)}</span></header><h2>${escapeHtml(t.display_name)}</h2><p class="task-description">${escapeHtml(t.description)}</p><p class="dim">${t.case_count} 条已记录用例 · ${t.models.length} 家模型</p><footer><span class="dim">${t.reports.filter(r=>r.mode==='full').length} 份完整评测报告 · ${t.reports.filter(r=>r.mode!=='full').length} 份旧版</span>${reportListLink(t.task_id,'查看测试集','btn primary task-open')}</footer></article>`;
     if(t.intake)return materialCard(t);
     if(t.evaluation_backend==='automatic')return `<article class="board-card task-intro-card"><header><span class="type-badge">${escapeHtml(t.task_type)}</span></header><h2>${escapeHtml(t.display_name)}</h2><p>${escapeHtml(t.description)}</p><p class="dim">${t.case_count} 条用例 · ${t.entries.length} 家模型</p><footer>${latestFullReportLink(state.reportGroups.get(t.task_id)||[],t.task_id)}${reportListLink(t.task_id,'查看任务')}${designButton('add','+ 添加模型成片',t.task_id)}</footer></article>`;
@@ -238,8 +255,15 @@ function renderBoard() {
         ${t.entries.map(e=>groupView(t,e,false)).join('')||'<p class="dim">还没有添加效果</p>'}</details>
       <footer>${reportListLink(t.task_id,'查看任务')}
         ${SHARE?'':designButton('add','+ 添加新效果',t.task_id,'','btn')}</footer></article>`;
-  }).join('');
-  $('board-cards').innerHTML=taskCards+completed.map(completedReportCard).join('') || `<p class="empty">${search||type?'没有符合筛选条件的任务。':SHARE?'暂无已分享的报告。':'还没有评测任务，点击「+ 新建评测任务」开始。'}</p>`;
+  };
+  const rows=[...tasks.map(task=>({group:taskInputGroup(task),html:taskCard(task)})),
+    ...completed.map(reports=>({group:taskInputGroup(reports.find(r=>r.example)||reports[0]),html:completedReportCard(reports)}))];
+  const allGroups=[...new Set([...state.tasks.map(taskInputGroup),...[...state.reportGroups.entries()]
+    .filter(([key])=>!state.tasks.some(t=>t.task_id===key)).map(([,reports])=>taskInputGroup(reports.find(r=>r.example)||reports[0]))])];
+  $('board-input').innerHTML=pickOption('','全部输入类型')+allGroups.map(g=>pickOption(g,g,g===input)).join('');
+  const visibleRows=rows.filter(row=>!input||row.group===input);
+  const groups=[...new Set(visibleRows.map(row=>row.group))];
+  $('board-cards').innerHTML=groups.map(group=>`<section class="board-input-group"><header class="board-input-heading"><h2>${escapeHtml(group)}</h2><span>${visibleRows.filter(row=>row.group===group).length} 个测试集</span></header><div class="board-grid">${visibleRows.filter(row=>row.group===group).map(row=>row.html).join('')}</div></section>`).join('') || `<p class="empty">${search||type||input?'没有符合筛选条件的任务。':SHARE?'暂无已分享的报告。':'还没有评测任务，点击「+ 新建评测任务」开始。'}</p>`;
 }
 function showBoard() {
   ++reportSerial; state.taskId=null; state.reportTaskId=null; state.compare=null;
@@ -311,6 +335,7 @@ async function refreshDesigner() {
 async function initDesigner() {
   state.taskInclude=SHARE?{}:read('task-include',{});
   $('board-search').oninput=renderBoard; $('board-type').onchange=renderBoard;
+  $('board-input').onchange=renderBoard;
   await loadDesignerData();
   const params=new URLSearchParams(location.hash.slice(1));
   const target=params.get('report');
