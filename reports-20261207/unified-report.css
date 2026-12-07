@@ -310,3 +310,20 @@ body[data-static] .share-task .dim{color:#c3b4a3;font-size:13px}
 body[data-static] .share-task:hover{background:linear-gradient(135deg,#493522,#211911);border-color:#e9b57d}
 @media(max-width:850px){.ur-summary-grid{grid-template-columns:1fr}.ur-native .ur-score-lead b{font-size:42px}.ur-native .ur-score-lead strong{font-size:22px}.ur-native .ur-comparison-table th,.ur-native .ur-comparison-table td{padding:14px}}
 @media(max-width:600px){.ur-native{padding:16px}.ur-native h1{font-size:25px}.ur-native h2{font-size:19px}.ur-native-summary,.ur-native .ur-ranked-card{padding:16px}.ur-leader-panel,.ur-native .ur-common-list{padding:16px}.ur-native .ur-example{padding:14px}.ur-native .ur-example h4{font-size:17px}.ur-native .ur-example-frames img{height:150px}.ur-native .ur-native-issue .ur-comparison{grid-template-columns:1fr;gap:5px}.ur-native .ur-native-issue dt{padding-top:5px}.ur-native .ur-native-issue dd{margin:0 0 7px}.ur-native .ur-native-result{padding:16px}}
+
+/* 问题频次与例图属于同一张卡片，数量与总体评分区分。 */
+.ur-native .ur-problem-patterns{display:grid;gap:18px;margin:18px 0}
+.ur-native .ur-problem-pattern{padding:20px;border:1px solid #744a38;border-radius:14px;background:linear-gradient(120deg,#3b2923,#27201c)}
+.ur-native .ur-pattern-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.ur-native .ur-pattern-heading h4{margin:0;color:#f3b09b;font-size:21px}
+.ur-native .ur-frequency{padding:6px 12px;border-radius:8px;background:#603b2d;color:#ffcfb8;white-space:nowrap}
+.ur-native .ur-frequency b{font-size:24px}
+.ur-native .ur-frequency-single{background:#3d3730;color:#d4c4ae}
+.ur-native .ur-problem-pattern>p{color:#dfd2c5;line-height:1.7;margin:12px 0}
+.ur-native .ur-problem-pattern .ur-example{background:#201a17}
+.ur-native .ur-pattern-note{font-size:13px}
+@media(max-width:600px){.ur-native .ur-problem-pattern{padding:14px}.ur-native .ur-pattern-heading h4{font-size:18px}}
+
+.ur-native .ur-pattern-case{border-top:1px solid #5b4335;margin-top:14px;padding-top:10px}
+.ur-native .ur-pattern-case video{display:block;width:100%;max-width:520px;max-height:240px;background:#171310;border-radius:8px;object-fit:contain}
+.ur-native .ur-pattern-case>p{font-size:14px;color:#d6c7b8;line-height:1.6}
