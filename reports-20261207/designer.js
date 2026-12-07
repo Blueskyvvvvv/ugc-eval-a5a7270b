@@ -170,13 +170,13 @@ function showTaskReports(key) {
   const current=reports.filter(r=>r.full), old=reports.filter(r=>!r.full);
   $('task-reports-list').innerHTML=current.map(renderReportLink).join('')+(old.length?`<li class="old-report-group"><details ${current.length?'':'open'}><summary>旧版报告（${old.length}）</summary><ul>${old.map(renderReportLink).join('')}</ul></details></li>`:'')||'<li>暂无对比报告，添加模型成片后即可创建评测。</li>';
 }
-function completedReportCard(reports) {
-  const report=reports.find(r=>r.mode==='full')||reports[0];
-  return `<article class="board-card task-intro-card"><header><span class="type-badge">${escapeHtml(report.type)}</span></header>
-    <h2>${escapeHtml(report.display_name)}</h2><p class="task-description">${escapeHtml(report.description||'')}</p>
-    ${taskExample(report.example,{compact:true})}
-    <footer><span class="dim">${report.mode==='full'?`${report.case_count} 条用例 · ${report.models.length} 家模型`:`${reports.length} 份旧版报告`}</span>
-      ${taskCardActions(reports,reportGroupKey(report))}</footer></article>`;
+function completedReportCard(reports,task=null) {
+  const report=reports.find(r=>r.mode==='full')||reports[0]||{};
+  return `<article class="board-card task-intro-card"><header><span class="type-badge">${escapeHtml(task?.task_type||report.type)}</span></header>
+    <h2>${escapeHtml(task?.display_name||report.display_name)}</h2><p class="task-description">${escapeHtml(task?.description||report.description||'')}</p>
+    ${taskExample(task?.example||report.example,{compact:true})}
+    <footer><span class="dim">${report.mode==='full'?`${report.case_count} 条用例 · ${report.models.length} 家模型`:reports.length?`${reports.length} 份旧版报告`:'暂无评测报告'}</span>
+      ${taskCardActions(reports,task?.task_id||reportGroupKey(report))}</footer></article>`;
 }
 function materialCard(task) {
   const info=task.intake;
@@ -242,7 +242,7 @@ function renderBoard() {
   const completed=[...state.reportGroups.entries()].filter(([key,reports])=>
     !state.tasks.some(task=>task.task_id===key)&&reports.some(visible)).map(([,reports])=>reports);
   const taskCard=t=>{
-    if(t.shared_catalog)return `<article class="board-card task-intro-card"><header><span class="type-badge">${escapeHtml(t.task_type)}</span></header><h2>${escapeHtml(t.display_name)}</h2><p class="task-description">${escapeHtml(t.description)}</p><p class="dim">${t.case_count} 条已记录用例 · ${t.models.length} 家模型</p><footer><span class="dim">${t.reports.filter(r=>r.mode==='full').length} 份完整评测报告 · ${t.reports.filter(r=>r.mode!=='full').length} 份旧版</span>${taskCardActions(t.reports,t.task_id)}</footer></article>`;
+    if(t.shared_catalog)return completedReportCard(t.reports,t);
     if(t.intake)return materialCard(t);
     if(t.evaluation_backend==='automatic')return `<article class="board-card task-intro-card"><header><span class="type-badge">${escapeHtml(t.task_type)}</span></header><h2>${escapeHtml(t.display_name)}</h2><p>${escapeHtml(t.description)}</p><p class="dim">${t.case_count} 条用例 · ${t.entries.length} 家模型</p><footer>${taskCardActions(state.reportGroups.get(t.task_id)||[],t.task_id,designButton('add','+ 添加模型成片',t.task_id))}</footer></article>`;
     const flow=taskFlow(t), copy=taskCopy(t,flow);
