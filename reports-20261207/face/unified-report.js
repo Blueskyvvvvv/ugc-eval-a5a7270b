@@ -104,10 +104,15 @@ window.UnifiedReading = (() => {
       const pending=report.summary_status!=='generated'?`<section class="ur-panel ur-warning"><h2>${['running','queued'].includes(job.status)?'评分已完成，正在生成中文报告':'评分已完成，中文报告未完成'}</h2><p>视频评分已保留，无需重新评测。</p><a href="/evaluation-plan?job=${encodeURIComponent(job.id)}">${['running','queued'].includes(job.status)?'查看报告生成进度':'补生成中文报告'}</a></section>`:'';
       return pending+summary+scoreBars(models)+nativeComparison(models)+`<div class="ur-overview-heading"><h2>各模型容易出错的地方</h2><p class="ur-muted">按本批共同用例中已记录的问题频次排列，每类在同一视频中只计一次；默认展示前两类，不代表模型在所有场景下的表现。</p></div><ol class="ur-ranked-models">${cards}</ol>`+nativeBoundaries();
     }
+    function nativeIssueFrames(r,issue){
+      const frames=(issue.evidence_ids||[]).map(id=>evidence.get(id)).filter(e=>e&&['frame','reference'].includes(e.kind)&&safe(media[e.id]));
+      if(!frames.length)return '';
+      return `<div class="ur-example-frames">${frames.map(e=>e.kind==='reference'?`<a href="${safe(media[e.id])}" target="_blank" rel="noopener"><img loading="lazy" src="${safe(media[e.id])}" alt="参考对照图"><span>参考对照图 ↗</span></a>`:`<button type="button" data-ur-case="${esc(r.case_id)}" data-ur-target-model="${esc(r.model_id)}" data-ur-example-time="${e.time_ms/1000}" aria-label="查看${esc(r.model_name)} · ${display(issue.title)} · ${sec(e.time_ms)}秒的视频"><img loading="lazy" src="${safe(media[e.id])}" alt="${display(issue.title)}，${sec(e.time_ms)}秒的画面"><i class="ur-frame-play" aria-hidden="true">▶</i><span>${sec(e.time_ms)} 秒 ↗</span></button>`).join('')}</div>`;
+    }
     function nativeResult(r){
       const ed=r.reading;
       const advantages=modern?(ed?.relative_advantages||[]).map(a=>a.text):(ed?.strength?[ed.strength]:[]);
-      const main=ed?`${advantages.length?`<div class="ur-case-strength"><span>${modern?'本条相对优势':'本条优势'}</span>${advantages.map(t=>`<p>${display(t)}</p>`).join('')}</div>`:''}<div class="ur-case-concerns"><h4>主要问题</h4><ul class="ur-native-main">${ed.main_issues.slice(0,2).map(t=>`<li>${display(t)}</li>`).join('')}</ul></div><details class="ur-native-fold"><summary>详细问题 · ${ed.issues.length} 项</summary><div class="ur-native-fold-body">${ed.issues.map(i=>`<section class="ur-native-issue"><p class="ur-muted">${esc(i.category)}${i.observation_status==='uncertain'?' · 待确认':''}</p><h4>${display(i.title)}</h4><dl class="ur-comparison"><dt>原本要求</dt><dd>${display(i.expected)}</dd><dt>评测观察</dt><dd>${display(i.observed)}</dd></dl>${i.qualification?`<p class="ur-muted">${display(i.qualification)}</p>`:''}</section>`).join('')}${(ed.limitations||[]).map(x=>`<p class="ur-muted">${display(x.description)}</p>`).join('')}</div></details>`:'';
+      const main=ed?`${advantages.length?`<div class="ur-case-strength"><span>${modern?'本条相对优势':'本条优势'}</span>${advantages.map(t=>`<p>${display(t)}</p>`).join('')}</div>`:''}<div class="ur-case-concerns"><h4>主要问题</h4><ul class="ur-native-main">${ed.main_issues.slice(0,2).map(t=>`<li>${display(t)}</li>`).join('')}</ul></div><details class="ur-native-fold"><summary>详细问题 · ${ed.issues.length} 项</summary><div class="ur-native-fold-body">${ed.issues.map(i=>`<section class="ur-native-issue"><p class="ur-muted">${esc(i.category)}${i.observation_status==='uncertain'?' · 待确认':''}</p><h4>${display(i.title)}</h4><dl class="ur-comparison"><dt>原本要求</dt><dd>${display(i.expected)}</dd><dt>评测观察</dt><dd>${display(i.observed)}</dd></dl>${i.qualification?`<p class="ur-muted">${display(i.qualification)}</p>`:''}${nativeIssueFrames(r,i)}</section>`).join('')}${(ed.limitations||[]).map(x=>`<p class="ur-muted">${display(x.description)}</p>`).join('')}</div></details>`:'';
       return `<section class="ur-result ur-native-result"><header><h3>${esc(ed?.name||r.model_name)}</h3><span class="ur-native-score">${esc(r.score??'—')}<small> / 10</small></span></header>${r.state!=='scored'?badge(r):''}${main}${ed?`<div class="ur-native-link">${caseButton(r.case_id,'查看视频对比',r.model_id)}</div>`:''}</section>`;
     }
     function overview(){
@@ -189,7 +194,11 @@ window.UnifiedReading = (() => {
       timelineVideo=comparisonVideos[0];comparisonVideos.forEach(v=>v.addEventListener('timeupdate',()=>{if(!root.contains(v)||timelineVideo!==v)return;const slider=root.querySelector('[data-ur-seek]');slider.value=v.currentTime;root.querySelector('[data-ur-time]').textContent=v.currentTime.toFixed(1)+' 秒';}));
     }
     function playError(){const e=root.querySelector('[data-ur-play-error]');if(e)e.textContent='视频暂未能播放，请稍后重试或打开单路视频。';}
-    function seek(t){root.querySelectorAll('.ur-videos video').forEach(v=>{if(v.readyState)v.currentTime=Math.min(t,Number.isFinite(v.duration)?v.duration:t);else v.addEventListener('loadedmetadata',()=>{v.currentTime=Math.min(t,v.duration);},{once:true});});}
+    function seek(t){
+      const slider=root.querySelector('[data-ur-seek]');
+      if(slider){slider.value=t;root.querySelector('[data-ur-time]').textContent=t.toFixed(1)+' 秒';}
+      root.querySelectorAll('.ur-videos video').forEach(v=>{if(v.readyState)v.currentTime=Math.min(t,Number.isFinite(v.duration)?v.duration:t);else v.addEventListener('loadedmetadata',()=>{v.currentTime=Math.min(t,v.duration);},{once:true});});
+    }
     function focusVideo(mid){
       const videos=root.querySelector('.ur-videos');if(!videos)return;
       const target=[...videos.querySelectorAll('figure')].find(f=>f.dataset.urVideoModel===mid);
