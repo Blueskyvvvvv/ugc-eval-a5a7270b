@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>设计评测工作台</title>
+  <title>短剧 · HappyWan 多模态评测</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="workbench.css">
   <script src="designer.js" defer></script>
@@ -11,8 +11,17 @@
   <script src="unified-report.js" defer></script>
   <script src="snapshot.js" defer></script>
   <script src="workbench.js" defer></script>
+  <link rel="stylesheet" href="../report-nav.css">
 </head>
 <body data-share="automatic" data-static="1">
+<nav class="report-collection-nav" aria-label="切换评测报告">
+  <a class="report-collection-home" href="../">HappyWan 多模态评测</a>
+  <div class="report-collection-tabs">
+    <a href="../happywan-camera-agentic-v2/">组合运镜</a>
+    <a href="../happywan-action-agentic/">动作戏</a>
+    <a href="../happywan-drama-agentic/" aria-current="page">短剧</a>
+  </div>
+</nav>
 <div class="app">
 <main inert>
 <div id="message" role="status" aria-live="polite" hidden></div>

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>组合运镜 · HappyWan 多模态评测</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="workbench.css">
+  <script src="designer.js" defer></script>
+  <link rel="stylesheet" href="unified-report.css">
+  <script src="unified-report.js" defer></script>
+  <script src="snapshot.js" defer></script>
+  <script src="workbench.js" defer></script>
+  <link rel="stylesheet" href="../report-nav.css">
+</head>
+<body data-share="automatic" data-static="1">
+<nav class="report-collection-nav" aria-label="切换评测报告">
+  <a class="report-collection-home" href="../">HappyWan 多模态评测</a>
+  <div class="report-collection-tabs">
+    <a href="../happywan-camera-agentic-v2/" aria-current="page">组合运镜</a>
+    <a href="../happywan-action-agentic/">动作戏</a>
+    <a href="../happywan-drama-agentic/">短剧</a>
+  </div>
+</nav>
+<div class="app">
+<main inert>
+<div id="message" role="status" aria-live="polite" hidden></div>
+<section id="page-board" class="page">
+  <header class="board-head"><div class="brand"><span class="mark">评</span><strong>设计评测工作台</strong></div>
+    <a class="btn" href="/knowledge">知识库</a><button class="btn primary" data-design="new">+ 新建评测任务</button></header>
+  <p class="dim board-intro">点击「最新报告」查看模型对比；准备好任务要求与各模型成片后，可新建评测。</p>
+  <div class="board-tools"><h1>评测任务看板</h1>
+    <input id="board-search" type="search" placeholder="搜索任务或模型" aria-label="搜索任务或模型">
+    <select id="board-input" aria-label="筛选任务输入"></select>
+    <select id="board-type" aria-label="筛选评测类型"></select>
+    <button class="link-button" data-design="archived">已删除任务</button></div>
+  <div id="board-cards" class="board-grid"><p class="dim">正在读取评测任务…</p></div>
+</section>
+<section id="page-materials" class="page task-reports-page" hidden>
+  <a class="btn small" href="#board">← 返回任务看板</a>
+  <header><h1 id="materials-title"></h1><p id="materials-description"></p><p id="materials-count" class="dim"></p></header>
+  <label>选择用例 <select id="materials-case"></select></label>
+  <p id="materials-brief"></p>
+  <details><summary>查看原始提示词</summary><pre id="materials-instruction" class="standard-text"></pre></details>
+  <h2>输入素材</h2><div class="material-gallery" id="materials-inputs"></div>
+  <h2>各模型成片</h2><div class="material-gallery" id="materials-outputs"></div>
+</section>
+<section id="page-task-reports" class="page task-reports-page" hidden>
+  <a class="btn small" href="#board">← 返回任务看板</a>
+  <header><h1 id="task-reports-title"></h1><p id="task-reports-description"></p></header>
+  <details class="task-material-details" open><summary>任务示例与素材</summary><div id="task-detail-example"></div></details>
+  <h2 id="task-reports-count"></h2><ul id="task-reports-list"></ul>
+  <section class="task-model-section" aria-labelledby="task-models-heading"><h2 id="task-models-heading">模型成片与新评测</h2><div id="task-models"></div></section>
+</section>
+<section id="page-automatic-evaluation" class="page" hidden><div id="auto-workspace">
+  <div class="row auto-workspace-bar"><button class="btn small" id="auto-report-back" hidden>← 返回任务看板</button></div>
+  <section id="auto-result" aria-live="polite"></section>
+</div></section>
+
+<section id="page-report" class="page report-page" hidden>
+  <header class="report-bar">
+    <button class="btn small" data-action="report-back">← 返回任务看板</button>
+    <div class="report-name"><h1 id="report-title">分析报告</h1><span id="report-description" class="dim"></span></div>
+    <div id="report-actions" class="actions"></div>
+  </header>
+  <div id="report-controls"></div>
+  <div class="report-switches"><div class="report-tabs" role="tablist" aria-label="报告视图">
+      <button role="tab" data-action="report-tab" data-id="overview">全局总览</button>
+      <button role="tab" data-action="report-tab" data-id="cases">逐例对比</button>
+    </div>
+    <div id="report-scope" class="report-scope"></div>
+  </div>
+  <div class="report-body">
+    <aside class="report-side">
+      <input id="report-search" class="search" type="search" placeholder="搜索用例或类别" aria-label="搜索用例">
+      <label class="check"><input type="checkbox" id="report-missing"> 只看缺结果的用例</label>
+      <div id="report-tree" class="report-tree"></div>
+      <p id="report-side-note" class="report-side-note"></p>
+    </aside>
+    <section id="report-main" class="report-main"><p class="empty">正在载入报告…</p></section>
+  </div>
+</section>
+
+<dialog id="design-dialog" aria-labelledby="design-title">
+  <header class="dialog-head"><h2 id="design-title"></h2><button class="icon-btn" data-design="dismiss" aria-label="关闭">✕</button></header>
+  <div id="design-content"></div><p id="design-error" role="alert" hidden></p>
+</dialog>
+</main>
+</div>
+<div id="auto-shot-tooltip" role="tooltip" hidden>
+  <strong id="auto-shot-tooltip-title">分镜提示词原文</strong>
+  <div id="auto-shot-tooltip-prompt"></div>
+  <small id="auto-shot-tooltip-times"></small>
+</div>
+<div id="drawer" class="drawer" hidden>
+  <div class="drawer-backdrop" data-action="drawer-close"></div>
+  <aside class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-title" tabindex="-1">
+    <header class="drawer-head">
+      <div class="drawer-title"><h2 id="drawer-title"></h2><p id="drawer-sub"></p></div>
+      <div class="drawer-nav">
+        <button class="btn small" data-action="drawer-prev" title="上一条（←）">‹ 上一条</button>
+        <span id="drawer-pos" class="dim"></span>
+        <button class="btn small" data-action="drawer-next" title="下一条（→）">下一条 ›</button>
+        <button class="icon-btn" data-action="drawer-close" title="关闭（Esc）" aria-label="关闭">✕</button>
+      </div>
+    </header>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
+</div>
+<div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="查看大图">
+  <button class="lightbox-nav prev" data-action="lightbox-prev" aria-label="上一张">‹</button>
+  <figure><img id="lightbox-img" alt=""><figcaption id="lightbox-cap"></figcaption></figure>
+  <button class="lightbox-nav next" data-action="lightbox-next" aria-label="下一张">›</button>
+  <button class="lightbox-close" data-action="lightbox-close" aria-label="关闭">✕</button>
+</div>
+</body>
+</html>
