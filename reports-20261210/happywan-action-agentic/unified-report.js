@@ -41,12 +41,6 @@ window.UnifiedReading = (() => {
     const display=value=>{let text=String(value??'');for(const [id,label] of [...labels].sort((a,b)=>b[0].length-a[0].length))text=text.replaceAll(id,label);return esc(text);};
     const preview=id=>report.evidence.find(e=>e.kind==='poster'&&e.video_evidence_id===id);
     const poster=id=>{const e=preview(id);return e&&safe(media[e.id])?`poster="${safe(media[e.id])}"`:'';};
-    function nativeBoundaries(){
-      const notes=[...new Set([...(report.input_notes||[]),...(report.editorial?.boundaries||[]),
-        '统计范围为已有共同成片。',
-        '问题频次按用例去重，待确认观察单独保留。'])];
-      return `<details class="ur-native-fold"><summary>结论适用范围</summary><div class="ur-native-fold-body">${notes.map(t=>`<p>${esc(reportDisplayText(t))}</p>`).join('')}</div></details>`;
-    }
     const rankedModels=()=>ranking?ranking.models:[...report.models].sort((a,b)=>(Number.isFinite(b.mean_score)?b.mean_score:-Infinity)-(Number.isFinite(a.mean_score)?a.mean_score:-Infinity));
     const nativeCaseTitle=c=>{let title=c.title;for(const m of report.models){const suffix=' · '+m.name.split(' · ').pop();if(title.endsWith(suffix))title=title.slice(0,-suffix.length);}return title;};
     function nativeExamples(m, problemTitle, caseId){
@@ -152,7 +146,7 @@ window.UnifiedReading = (() => {
       const cards=models.map(m=>`<li class="ur-result ur-ranked-card"><header><div class="ur-model-heading">${ranking&&!ranking.total?'':`<span class="ur-rank-number">${ranking?m.rank:models.findIndex(v=>v.mean_score===m.mean_score)+1}</span>`}<h3>${esc(m.reading?.name||m.name)}</h3></div></header>${m.incomplete?`<p class="ur-muted">${m.incomplete} 条存在未完成评分项</p>`:''}${m.reading?`${nativePatterns(m)}${modern?'':`<details class="ur-native-fold"><summary>展开详细优势、短板与适合场景</summary><div class="ur-native-fold-body"><h4>优势</h4><p>${display(m.reading.strength)}</p><h4>短板</h4><ul>${m.reading.main_issues.map(t=>`<li>${display(t)}</li>`).join('')}</ul><p>${display(m.reading.difference)}</p><h4>${modern?'优势场景':'适合'}</h4><p>${display(m.reading.fit||'现有报告未提供场景建议。')}</p><div class="ur-native-link">${report.cases.filter(c=>c.results.some(r=>r.model_id===m.model_id)).map(c=>caseButton(c.id,c.title)).join('')}</div></div></details>`}`:'<p class="ur-muted">中文报告尚未生成。</p>'}</li>`).join('');
       const pending=report.summary_status!=='generated'?`<section class="ur-panel ur-warning"><h2>${['running','queued'].includes(job.status)?'评分已完成，正在生成中文报告':'评分已完成，中文报告未完成'}</h2><p>视频评分已保留，无需重新评测。</p><a href="/evaluation-plan?job=${encodeURIComponent(job.id)}">${['running','queued'].includes(job.status)?'查看报告生成进度':'补生成中文报告'}</a></section>`:'';
       const gaps=report.evaluation_gaps?.length?`<section class="ur-panel ur-warning"><h2>评分尚未齐全</h2><ul>${report.evaluation_gaps.map(text=>`<li>${esc(text)}</li>`).join('')}</ul></section>`:'';
-      return pending+gaps+summary+runComparison(models)+questionSetComparison(models)+scoreBars(models)+nativeAudioOverview(models)+nativeComparison(models)+`<div class="ur-overview-heading"><h2>各模型容易出错的地方</h2></div><ol class="ur-ranked-models">${cards}</ol>`+nativeBoundaries();
+      return pending+gaps+summary+runComparison(models)+questionSetComparison(models)+scoreBars(models)+nativeAudioOverview(models)+nativeComparison(models)+`<div class="ur-overview-heading"><h2>各模型容易出错的地方</h2></div><ol class="ur-ranked-models">${cards}</ol>`;
     }
     function nativeEvidenceImage(e,cid,mid,name,title,showRole=false){
       const source=e.media_role==='source_video', role=source?'原片':e.kind==='reference'?'参考图':'成片';
